@@ -1,4 +1,4 @@
-# 从零配置环境并运行 libgit2 示例
+# 配置环境并运行 libgit2 示例
 
 面向**只有 Windows、尚未安装开发环境**的电脑。统一采用当前实验方式：Windows PowerShell/Python 请求 LLM，WSL 2 Ubuntu 负责编译、KLEE、真实回放和覆盖率。
 
