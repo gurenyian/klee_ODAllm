@@ -1,96 +1,72 @@
-# 环境配置：Windows + WSL 2
+# 从零配置环境并运行 libgit2 示例
 
-本文统一使用当前实验的配置：**Windows 启动工具并请求 LLM，WSL Ubuntu 负责编译、KLEE、真实回放和覆盖率统计。**
+面向**只有 Windows、尚未安装开发环境**的电脑。统一采用当前实验方式：Windows PowerShell/Python 请求 LLM，WSL 2 Ubuntu 负责编译、KLEE、真实回放和覆盖率。
 
-## 1. 当前配置
+## 1. 安装 Windows Git 和 Python
 
-以下版本于 2026-10-20 在实验机器上核对：
+需要 Windows 11 x64，或满足 [WSL 安装要求](https://learn.microsoft.com/en-us/windows/wsl/install)的 Windows 10，并能联网访问 GitHub、Ubuntu 软件源、Snap 和模型接口。
 
-| 项目 | 配置 |
-| --- | --- |
-| 操作入口 | Windows PowerShell |
-| 代码目录 | Windows `D:\klee_ODAllm`，WSL `/mnt/d/klee_ODAllm` |
-| Windows Python | 3.14.0；运行模型客户端，当前 OpenAI SDK 2.31.0 |
-| Linux 环境 | WSL 2，发行版名 `Ubuntu-22.04`，Ubuntu 22.04.5 |
-| Linux 用户 / Python | `root` / Python 3.10.12 |
-| 编译及覆盖工具 | Clang / LLVM 13.0.1 |
-| KLEE | 3.2，Snap 安装，当前 revision 22 |
-| KLEE 命令 / 安装根 | `/snap/bin/klee` / `/snap/klee/current/usr/local` |
-
-以下命令均按这个目录、发行版和用户编写。已有组件先检查，缺少时再安装；不用重新配置整套系统。安装源的版本可能变化，装完仍需核对 LLVM/KLEE 的兼容性。
-
-## 2. 检查 Windows 和 WSL
-
-**Windows PowerShell：**
+1. 安装 [Git for Windows](https://git-scm.com/install/windows)，保留加入命令行 PATH 的选项。
+2. 下载 [Python 3.14.0](https://www.python.org/downloads/release/python-3140/) 的 **Windows installer (64-bit)**，勾选 **Add python.exe to PATH**，选择 **Install Now**，保留 pip。
+3. 安装后重新打开普通 PowerShell，检查：
 
 ```powershell
 git --version
 python --version
-wsl --list --verbose
-wsl -d Ubuntu-22.04 -u root -- whoami
+python -m pip --version
 ```
 
-确认发行版为 `Ubuntu-22.04`、`VERSION` 为 `2`，最后输出 `root`。Windows 需要先装好 Git 和 Python。
+下文使用 `D:\klee_ODAllm`。没有 D 盘时，将文中的 `D:\`、`/mnt/d/` 对应改成 `C:\`、`/mnt/c/`。
 
-只有尚未安装 WSL 时，才在**管理员 PowerShell**执行，并按提示重启、完成 Ubuntu 首次启动：
+## 2. 安装 WSL 2 和 Ubuntu
+
+打开**管理员 PowerShell**：
 
 ```powershell
 wsl --install -d Ubuntu-22.04
 ```
 
-进入实验所用的 Linux 环境：
+按提示重启 Windows，打开 Ubuntu 22.04，完成首次初始化并设置 Linux 用户名和密码。然后回到 **Windows PowerShell**：
 
 ```powershell
+wsl --list --verbose
 wsl -d Ubuntu-22.04 -u root
 ```
 
-## 3. 安装 Linux 工具
+确认列表中 `Ubuntu-22.04` 的 `VERSION` 为 `2`。第二条命令进入 Ubuntu，统一使用当前实验的 `root` 用户，下面的 Linux 命令无需加 `sudo`。
 
-**以下在刚进入的 Ubuntu 终端执行：**
+## 3. 安装 Linux 工具和 KLEE
+
+**Ubuntu 终端：**
 
 ```bash
 apt-get update
 apt-get install -y \
-  git build-essential cmake pkg-config ca-certificates \
-  clang-13 llvm-13 libclang-common-13-dev \
-  python3 zlib1g-dev libssl-dev snapd
+  git build-essential cmake pkg-config ca-certificates nano \
+  clang-13 llvm-13 libclang-common-13-dev python3 \
+  zlib1g-dev libssl-dev snapd systemd systemd-sysv
+nano /etc/wsl.conf
 ```
 
-当前 Ubuntu 22.04 的 Clang profile runtime 由 `libclang-common-13-dev` 提供。模型在 Windows 调用，WSL 不需要另装模型客户端。
-
-先检查服务和 KLEE；已经安装的 KLEE 不用重复安装：
-
-```bash
-ps -p 1 -o comm=
-snap list klee
-```
-
-没有 KLEE 时执行：
-
-```bash
-systemctl enable --now snapd.socket
-snap install klee
-```
-
-若提示没有 systemd，编辑 `/etc/wsl.conf`，保留原有设置，在 `[boot]` 段设置：
+保留文件其他内容，确保 `[boot]` 段中有以下设置；已有时不重复添加：
 
 ```ini
 [boot]
 systemd=true
 ```
 
-保存其他 WSL 工作后，在 **Windows PowerShell** 执行以下命令，重进 Ubuntu 再安装 KLEE：
+按 **Ctrl+O、Enter** 保存，**Ctrl+X** 退出编辑器，再执行 `exit` 回到 Windows。保存其他 WSL 工作后，在 **PowerShell** 重启 WSL（会停止全部 WSL 发行版）：
 
 ```powershell
 wsl --shutdown
 wsl -d Ubuntu-22.04 -u root
 ```
 
-`wsl --shutdown` 会停止全部 WSL 发行版。配置说明见 [Microsoft WSL](https://learn.microsoft.com/en-us/windows/wsl/install) 和 [systemd 说明](https://learn.microsoft.com/en-us/windows/wsl/systemd)。
-
-**Ubuntu 中检查版本和必要文件：**
+**重新进入的 Ubuntu 终端：**
 
 ```bash
+systemctl enable --now snapd.socket
+snap install klee
 python3 --version
 clang-13 --version
 opt-13 --version
@@ -100,13 +76,16 @@ llvm-cov-13 --version
 /snap/bin/klee --version
 test -f /snap/klee/current/usr/local/include/klee/klee.h && echo 'header OK'
 test -f /snap/klee/current/usr/local/lib/libkleeRuntest.so && echo 'replay library OK'
+exit
 ```
 
-确认 LLVM 工具为 13 系列，KLEE 也基于兼容的 LLVM，两个 `OK` 均出现。使用完整 `/snap/bin/klee` 路径可避免 PATH 问题。
+已验证组合为 Ubuntu 22.04.5 / Python 3.10.12、Clang/LLVM 13.0.1、KLEE 3.2 Snap（revision 22，基于 LLVM 13）。确认两个 `OK` 都出现。Snap 提供的版本可能变化，需核对其 LLVM 版本与本项目的 13 系列兼容。
 
-## 4. 获取代码并配置 Windows Python
+Clang 覆盖运行库由本发行版的 `libclang-common-13-dev` 提供；模型在 Windows 调用，Ubuntu 不需要另装模型 SDK。systemd 设置依据见 [Microsoft 官方说明](https://learn.microsoft.com/en-us/windows/wsl/systemd)。
 
-**回到 Windows PowerShell。已有 `D:\klee_ODAllm` 时跳过克隆，直接进入目录：**
+## 4. 下载项目和安装 Python 依赖
+
+**Windows PowerShell：**
 
 ```powershell
 Set-Location D:\
@@ -116,81 +95,72 @@ python -m pip install -r requirements.txt
 python -c "import sys, openai; print(sys.version); print(openai.__version__)"
 ```
 
-这里使用 Windows 的 `python`，运行器也会使用它请求模型。仓库如为私有，克隆前需确保 Windows Git 账户有访问权限。
+仓库如为私有，按 Git 提示使用有权限的 GitHub 账户登录。已有克隆时直接进入项目目录，不重复克隆。这里和后续运行器均使用 Windows 的 `python`。
 
-## 5. 配置 LLM
+## 5. 配置模型
 
-**仍在 Windows PowerShell，同一个窗口设置：**
+**同一个 Windows PowerShell 窗口：**
 
 ```powershell
-$env:ODA_LLM_API_KEY = '<填写自己的密钥>'
+$env:ODA_LLM_API_KEY = '<自己的密钥>'
 $env:ODA_LLM_MODEL = 'deepseek-chat'
-$env:ODA_LLM_BASE_URL = '<填写正在使用的兼容接口基础地址>'
+$env:ODA_LLM_BASE_URL = '<自己的兼容接口基础地址>'
 ```
 
-当前实验请求模型名为 `deepseek-chat`；密钥和基础地址使用你自己的配置。基础地址按服务要求填写，不填完整的 `/chat/completions` 路径。新开 PowerShell 后需重新设置变量。
+把占位内容替换为真实配置；基础地址不填完整的 `/chat/completions` 路径。新开窗口需重新设置。服务需支持当前工具的 Chat Completions、JSON 输出、`temperature=0` 和 `max_tokens` 参数。
 
-先检查配置是否被读到，不打印密钥、不请求模型：
+仅检查是否读到配置，不输出密钥、不发送请求：
 
 ```powershell
 python -c "from llm_integration.llm_client import load_llm_config_from_env; c=load_llm_config_from_env(); print('key configured:', bool(c.api_key)); print('model:', c.model); print('custom base URL:', bool(c.base_url))"
 ```
 
-接口需支持当前工具使用的 Chat Completions、JSON 输出、`temperature=0` 和 `max_tokens` 参数。实际请求/返回模型名会分别保存在回执中。
+## 6. 运行真实 libgit2 实例
 
-## 6. 验证环境并运行示例
+本例测试 commit `7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32` 的 `git_buf_text_unescape`。仓库已提供 [配置](../../examples/libgit2_unescape/experiment.json)和 [harness](../../examples/libgit2_unescape/harness.c)，无需自己编写。工具会自动获取该版本源码、分析依赖、探测成本、运行两组 KLEE 并真实回放。
 
 **Windows PowerShell，项目根目录：**
 
 ```powershell
 Set-Location D:\klee_ODAllm
-wsl -d Ubuntu-22.04 -u root -- python3 -m unittest discover -s /mnt/d/klee_ODAllm/tests -p "test_*.py" -v
-```
-
-当前应有 18 项检查通过，包括真实 KLEE、原生回放和覆盖统计；注意关键集成检查不能因缺工具而显示 `skipped`。
-
-接着在 WSL 中创建独立 C 示例，保证生成配置中的路径是 Linux 路径：
-
-```powershell
-wsl -d Ubuntu-22.04 -u root -- python3 /mnt/d/klee_ODAllm/examples/simple_commit/create_demo.py --directory /mnt/d/klee_ODAllm/evidence/env-demo-project
-```
-
-然后一键运行，模型在 Windows 调用，其余阶段在 WSL：
-
-```powershell
+$RunDir = '.\evidence\libgit-env-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run_commit.ps1 `
-  -Config .\evidence\env-demo-project.json `
-  -Output .\evidence\env-demo-run01 `
+  -Config .\examples\libgit2_unescape\experiment.json `
+  -Output $RunDir `
   -Distribution Ubuntu-22.04 -LinuxUser root -PythonExecutable python
 ```
 
-再次运行时换一个新输出名，例如 `env-demo-run02`。演示仓库已创建时无需重建。
+输出名包含时间，重跑时不会混入旧结果。**不要提前创建 `$RunDir` 目录。** 全程保持此 PowerShell 窗口打开。
 
-查看结果：
+## 7. 查看测试结果
+
+**仍在同一个 PowerShell 窗口：**
 
 ```powershell
-$result = Get-Content .\evidence\env-demo-run01\summary.json -Raw -Encoding UTF8 | ConvertFrom-Json
-$result.status
-$result.fresh_model_requests
-$result.groups.baseline
-$result.groups.policy
+$r = Get-Content (Join-Path $RunDir 'summary.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$r.status
+$r.fresh_model_requests
+$r.groups.baseline.coverage
+$r.groups.policy.coverage
+$r.groups.baseline.total_charged_seconds
+$r.groups.policy.total_charged_seconds
+Get-Content (Join-Path $RunDir 'report.md') -Encoding UTF8
 ```
 
-顶层 `status` 应为 `passed`。两组分别报告真实修改行覆盖率、目标函数分支覆盖率和总测试耗时。摘要可能通过检查后采用，也可能被拒绝而保留原实现；这不要求每次都提高覆盖率。
+检查 `status` 为 `passed`，两组 `all_dependencies_real` 为 `true`。本机参考结果是**修改行覆盖两组均为 3/3**；该目标包装函数无分支，分支项为 0/0。耗时以本次报告为准。
 
-换自己的仓库时，按 [通用运行指南](../generic-runner.md) 提供 commit、目标函数、合法 harness 和编译参数。
+该案例可能不触发 LLM：依赖未满足候选规则时保留真实实现，`fresh_model_requests` 为 0 是正常结果，也不能据此证明模型 API 已连通。覆盖率相同不代表环境失败。
 
-## 7. 常见问题
+## 常见问题
 
-| 问题 | 检查 / 处理 |
+| 现象 | 处理 |
 | --- | --- |
-| `openai` 未安装 | 在 Windows 执行 `python -m pip install -r requirements.txt` |
-| 找不到 KLEE | WSL 中先试 `/snap/bin/klee --version` |
-| bitcode 版本不兼容 | 核对 Clang、LLVM 工具及 KLEE 使用的 LLVM 版本 |
-| KLEE 打不开文件 | 输出放在项目 `evidence/`，避免 Snap 看不到的系统 `/tmp` |
-| 模型缺密钥、401 或 400 | 检查当前 Windows 窗口的配置、模型权限与接口参数 |
-| 输出目录已存在 | 改新 `-Output` 名称，不覆盖旧证据 |
-| WSL 找不到配置里的 `D:\...` | 演示配置应通过 WSL 的 Python 创建 |
-| 实验失败 | 先看输出目录的 `failure.json`、`logs/*.stderr`、`adoption.json` |
+| `git` / `python` 找不到 | 检查安装时的 PATH 选项，再重新打开 PowerShell |
+| WSL 安装报虚拟化错误 | 按系统提示启用硬件虚拟化，检查 Windows 是否满足 WSL 要求 |
+| snapd 提示没有 systemd | 检查 `/etc/wsl.conf`，执行 `wsl --shutdown` 后重进 |
+| 找不到 `clang-13` 等安装包 | 确认 Ubuntu 22.04 和软件源；必要时启用 Universe |
+| KLEE 读不到 bitcode | 保持项目和输出位于 Windows 磁盘映射目录，避免系统 `/tmp` |
+| 模型缺密钥 / 401 / 400 | 检查当前 Windows 窗口的配置、账户权限及接口参数 |
+| 实验中途失败 | 查看 `$RunDir` 下的 `failure.json`、`logs/*.stderr` 和 `adoption.json` |
 
-本指南只配置环境；驱动合法性、依赖选择规则和结果解释见 [工具使用说明](../generic-runner.md)。
+更换目标函数和驱动的要求见 [通用运行指南](../generic-runner.md)。
