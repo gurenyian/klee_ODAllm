@@ -1,0 +1,15 @@
+{
+  "repo": "https://github.com/libgit2/libgit2.git",
+  "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "target": "git_buf_text_unescape",
+  "target_file": "src/buf_text.c",
+  "sources": ["src/buf_text.c", "src/util.c"],
+  "cflags": ["-std=gnu99", "-Isrc", "-Iinclude", "-Ideps/http-parser", "-D_GNU_SOURCE", "-DGIT_SSL", "-DOPENSSL_SHA1"],
+  "ldflags": [],
+  "harness": "auto",
+  "harness_options": {"max_input_bytes": 8, "max_attempts": 3, "budget_seconds": 120},
+  "budget_seconds": 180,
+  "probe_seconds": 5,
+  "max_tests": 64,
+  "max_candidates": 1
+}

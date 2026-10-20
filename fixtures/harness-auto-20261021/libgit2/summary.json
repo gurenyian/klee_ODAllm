@@ -1,0 +1,153 @@
+{
+  "status": "passed",
+  "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "parent": "693021262ba0eeac2923bbce1b2262717019c807",
+  "target": "src/buf_text.c::git_buf_text_unescape",
+  "budget_seconds": 180,
+  "groups": {
+    "baseline": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=64",
+          "--max-time=119s",
+          "--output-dir=<EXPERIMENT_RUN>/klee/final-baseline",
+          "<EXPERIMENT_RUN>/build/real/program.bc"
+        ],
+        "seconds": 0.27420395400000075,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-baseline",
+        "directory": "<EXPERIMENT_RUN>/klee/final-baseline",
+        "counts": {
+          "completed paths": 142,
+          "partially completed paths": 0,
+          "generated tests": 4
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 4,
+      "coverage": {
+        "changed_lines_total": 3,
+        "changed_lines_hit": 3,
+        "changed_lines": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_total": 3,
+        "target_lines_hit": 3,
+        "target_branch_sides_total": 0,
+        "target_branch_sides_hit": 0,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 40.183200694002466,
+      "budget_exceeded": false
+    },
+    "policy": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=64",
+          "--max-time=112s",
+          "--output-dir=<EXPERIMENT_RUN>/klee/final-policy",
+          "<EXPERIMENT_RUN>/build/real/program.bc"
+        ],
+        "seconds": 0.27156154700000457,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-policy",
+        "directory": "<EXPERIMENT_RUN>/klee/final-policy",
+        "counts": {
+          "completed paths": 142,
+          "partially completed paths": 0,
+          "generated tests": 4
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 4,
+      "coverage": {
+        "changed_lines_total": 3,
+        "changed_lines_hit": 3,
+        "changed_lines": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_total": 3,
+        "target_lines_hit": 3,
+        "target_branch_sides_total": 0,
+        "target_branch_sides_hit": 0,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 46.733886336986615,
+      "budget_exceeded": false
+    }
+  },
+  "adopted_summaries": [],
+  "adoption": [],
+  "policy_preparation_seconds": 6.549592226984089,
+  "common_setup_seconds": 25.407112370999982,
+  "accounting": "Each group charges its final KLEE + real replay. Policy additionally charges AST/diff analysis, real and prefix probes, model requests, validation and policy builds/audit. Common Git checkout and initial real builds, coverage export and report are excluded. Automatic harness context/model/validation cost is shared and charged in full to BOTH groups.",
+  "limitations": [
+    "offline, bounded harness only; sampled behavior checking is not equivalence proof",
+    "prefix-stop profiling measures whole-driver effects, not exclusive per-function time",
+    "local variable taint and syntactic writes; complex alias/control dependence is incomplete"
+  ],
+  "harness_generation": {
+    "seconds": 39.78407324900252,
+    "evidence_directory": "<HARNESS_RUN>",
+    "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+    "target_key": "src/buf_text.c::git_buf_text_unescape",
+    "harness_sha256": "5e296864b2f7709674e0027a32358a25444e22fc1049fa9452efd62da86d9634",
+    "attempt": 1,
+    "context_sha256": "8c998255353650279eca8212b9825fc8527ba73b626ed744b5b1feef87f2cfd2",
+    "cflags": [
+      "-std=gnu99",
+      "-Isrc",
+      "-Iinclude",
+      "-Ideps/http-parser",
+      "-D_GNU_SOURCE",
+      "-DGIT_SSL",
+      "-DOPENSSL_SHA1"
+    ],
+    "sources": [
+      "src/buf_text.c",
+      "src/util.c"
+    ],
+    "config_sha256": "764ca0001c9c882c0d0efe31668ae065bf8d24b8b99c41c0bb2c3bff15323434",
+    "model_requests": 1,
+    "model_request_failures": 0
+  },
+  "shared_harness_generation_seconds": 39.78407324900252,
+  "fresh_model_requests": 1,
+  "model_request_failures": 0,
+  "dependency_model_requests": 0,
+  "harness_model_requests": 1
+}

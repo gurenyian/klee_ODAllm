@@ -1,6 +1,6 @@
 """Generic, offline KLEE/LLM commit pilot for simple C projects (Linux/WSL).
 
-The manifest supplies build sources/flags and a valid bounded harness. No
+The manifest supplies build sources/flags and a manual or LLM-generated harness. No
 repository names, function names, expected outputs or input domains are built in.
 """
 from __future__ import annotations
@@ -20,6 +20,17 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
+
+
+def default_config(values):
+    defaults = dict(cflags=[], ldflags=[], budget_seconds=180, probe_seconds=5,
+        max_tests=128, max_candidates=2, path_threshold=64, min_saved_fraction=0.10,
+        opt='opt-13', libc='klee', min_validation_tests=1, max_validation_tests=32,
+        replay_timeout=3, clang='clang-13', llvm_link='llvm-link-13',
+        llvm_cov='llvm-cov-13', llvm_profdata='llvm-profdata-13',
+        klee=os.environ.get('ODA_KLEE_BIN', '/snap/bin/klee'),
+        klee_root=os.environ.get('ODA_KLEE_ROOT', '/snap/klee/current/usr/local'))
+    return dict(defaults, **values)
 
 
 def save(path, value):
@@ -283,6 +294,22 @@ class Runner:
     def remaining(self):
         return max(0, self.deadline - time.monotonic()) if self.deadline else float('inf')
 
+    def shared_harness_cost(self):
+        return float(self.config.get('harness_generation', {}).get('seconds', 0))
+
+    def checkout(self, repo, commit):
+        if Path(repo).exists():
+            self.command(['git', 'clone', '--no-checkout', '--no-hardlinks', '--', repo, self.source], 'clone', cwd=self.out)
+            self.command(['git', 'checkout', '--detach', commit], 'checkout')
+        else:
+            self.source.mkdir()
+            self.command(['git', 'init', '-q'], 'init')
+            self.command(['git', 'remote', 'add', 'origin', repo], 'remote')
+            self.command(['git', 'fetch', '--depth=2', 'origin', commit], 'fetch', timeout=180)
+            self.command(['git', 'checkout', '--detach', 'FETCH_HEAD'], 'checkout')
+        self.state['commit'] = self.command(['git', 'rev-parse', 'HEAD'], 'commit')['stdout'].strip()
+        self.state['parent'] = self.command(['git', 'rev-parse', 'HEAD^'], 'parent')['stdout'].strip()
+
     def command(self, argv, name, cwd=None, timeout=120, check=True, env=None):
         timeout = min(timeout, self.remaining())
         if timeout < 0.1:
@@ -447,13 +474,7 @@ class Runner:
         start = time.monotonic()
         cfg = load(manifest)
         cfg.update({k: v for k, v in overrides.items() if v is not None})
-        defaults = dict(cflags=[], ldflags=[], budget_seconds=180, probe_seconds=5,
-            max_tests=128, max_candidates=2, path_threshold=64, min_saved_fraction=0.10, opt='opt-13', libc='klee',
-            min_validation_tests=1, max_validation_tests=32, replay_timeout=3, clang='clang-13', llvm_link='llvm-link-13',
-            llvm_cov='llvm-cov-13', llvm_profdata='llvm-profdata-13',
-            klee=os.environ.get('ODA_KLEE_BIN', '/snap/bin/klee'),
-            klee_root=os.environ.get('ODA_KLEE_ROOT', '/snap/klee/current/usr/local'))
-        cfg = dict(defaults, **cfg)
+        cfg = default_config(cfg)
         for key in ('repo', 'commit', 'target', 'target_file', 'sources', 'harness', 'input_contract'):
             if not cfg.get(key):
                 raise ValueError('Missing manifest field: ' + key)
@@ -467,22 +488,21 @@ class Runner:
             repo = str(local)
         harness = (Path(manifest).resolve().parent / cfg['harness']).resolve()
         shutil.copyfile(harness, self.out / 'harness.c')
+        generation = cfg.get('harness_generation')
+        if generation:
+            from harness_auto import verify_generation
+            verify_generation(generation, harness, cfg)
         self.state = dict(schema_version=1, config=cfg, policy_preparation_seconds=0,
                           limitations=['offline, bounded harness only; sampled behavior checking is not equivalence proof',
                                        'prefix-stop profiling measures whole-driver effects, not exclusive per-function time',
                                        'local variable taint and syntactic writes; complex alias/control dependence is incomplete'])
-        if Path(repo).exists():
-            self.command(['git', 'clone', '--no-checkout', '--no-hardlinks', '--', repo, self.source], 'clone', cwd=self.out)
-            self.command(['git', 'checkout', '--detach', cfg['commit']], 'checkout')
-        else:
-            self.source.mkdir()
-            self.command(['git', 'init', '-q'], 'init')
-            self.command(['git', 'remote', 'add', 'origin', repo], 'remote')
-            self.command(['git', 'fetch', '--depth=2', 'origin', cfg['commit']], 'fetch', timeout=180)
-            self.command(['git', 'checkout', '--detach', 'FETCH_HEAD'], 'checkout')
-        commit = self.command(['git', 'rev-parse', 'HEAD'], 'commit')['stdout'].strip()
-        parent = self.command(['git', 'rev-parse', 'HEAD^'], 'parent')['stdout'].strip()
-        self.state.update(commit=commit, parent=parent, harness_sha256=digest(harness.read_bytes()))
+        if generation:
+            self.state['limitations'].append('automatic harness checks are bounded evidence, not proof of object invariants, complete observations or application-entry reachability')
+        self.checkout(repo, cfg['commit'])
+        commit, parent = self.state['commit'], self.state['parent']
+        self.state['harness_sha256'] = digest(harness.read_bytes())
+        if generation and commit != generation['commit']:
+            raise ValueError('Generated harness commit binding changed')
         for source in cfg['sources']:
             path = (self.source / source).resolve()
             if not path.is_relative_to(self.source) or not path.is_file() or path.suffix != '.c':
@@ -529,7 +549,7 @@ class Runner:
         self.state['real_native'] = str(self.build({}, 'real-native', native=True))
         self.state['common_setup_seconds'] += time.monotonic() - start
         self.checkpoint()
-        self.deadline = time.monotonic() + cfg['budget_seconds'] - self.state['policy_preparation_seconds'] - self.reserve()
+        self.deadline = time.monotonic() + cfg['budget_seconds'] - self.shared_harness_cost() - self.state['policy_preparation_seconds'] - self.reserve()
         start = time.monotonic()
         decisions = []
         real = self.klee(self.state['real_bc'], 'real-probe', cfg['probe_seconds'])
@@ -632,7 +652,7 @@ No expected correct target outputs are supplied; this is coverage generation.
 CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             save(directory / 'context.json', context)
             (directory / 'prompt.txt').write_text(prompt, encoding='utf-8')
-            remaining = self.config['budget_seconds'] - self.state['policy_preparation_seconds'] - self.reserve()
+            remaining = self.config['budget_seconds'] - self.shared_harness_cost() - self.state['policy_preparation_seconds'] - self.reserve()
             started = time.monotonic()
             receipt = dict(fresh_request=False, requested_model=cfg.model, prompt_sha256=digest(prompt))
             try:
@@ -734,7 +754,7 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             raise ValueError('finish requires a successful summarize stage')
         cfg = self.config
         started = time.monotonic()
-        self.deadline = started + cfg['budget_seconds'] - self.state['policy_preparation_seconds'] - self.reserve()
+        self.deadline = started + cfg['budget_seconds'] - self.shared_harness_cost() - self.state['policy_preparation_seconds'] - self.reserve()
         self.verify_inputs()
         replacements, adoption = {}, []
         for i, decision in enumerate(self.state['decisions']):
@@ -765,7 +785,7 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
         self.checkpoint()
         groups = {}
         for group, bc in [('baseline', Path(self.state['real_bc'])), ('policy', policy_bc)]:
-            spent = self.state['policy_preparation_seconds'] if group == 'policy' else 0
+            spent = self.shared_harness_cost() + (self.state['policy_preparation_seconds'] if group == 'policy' else 0)
             start = time.monotonic()
             self.deadline = start + max(0, cfg['budget_seconds'] - spent)
             try:
@@ -801,10 +821,19 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             common_setup_seconds=self.state['common_setup_seconds'],
             accounting='Each group charges its final KLEE + real replay. Policy additionally charges AST/diff analysis, real and prefix probes, model requests, validation and policy builds/audit. Common Git checkout and initial real builds, coverage export and report are excluded.',
             limitations=self.state['limitations'])
+        result['harness_generation'] = cfg.get('harness_generation')
+        result['shared_harness_generation_seconds'] = self.shared_harness_cost()
+        if self.shared_harness_cost():
+            result['accounting'] += ' Automatic harness context/model/validation cost is shared and charged in full to BOTH groups.'
         receipts = [load(self.out / d['model_directory'] / 'receipt.json')
                     for d in self.state['decisions'] if d.get('model_directory')]
         result['fresh_model_requests'] = sum(bool(r['fresh_request']) for r in receipts)
         result['model_request_failures'] = sum(bool(r.get('failure')) for r in receipts)
+        result['dependency_model_requests'] = result['fresh_model_requests']
+        generation = cfg.get('harness_generation', {})
+        result['harness_model_requests'] = generation.get('model_requests', 0)
+        result['fresh_model_requests'] += result['harness_model_requests']
+        result['model_request_failures'] += generation.get('model_request_failures', 0)
         save(self.out / 'summary.json', result)
         self.state['stage'] = 'finished'
         self.checkpoint()
@@ -832,6 +861,7 @@ def main():
     parser.add_argument('--repo')
     parser.add_argument('--commit')
     parser.add_argument('--target')
+    parser.add_argument('--auto-harness', action='store_true', help='run only: generate and validate a harness using real model requests')
     args = parser.parse_args()
     if os.name == 'nt' and args.stage != 'summarize':
         parser.error('Use WSL/Linux for compilation and KLEE. summarize also works on Windows.')
@@ -842,7 +872,24 @@ def main():
     runner = Runner(args.output)
     try:
         if args.stage in ('prepare', 'run'):
-            runner.prepare(args.config.resolve(), dict(repo=args.repo, commit=args.commit, target=args.target))
+            supplied = load(args.config)
+            automatic = args.auto_harness or not supplied.get('harness') or supplied.get('harness') == 'auto'
+            if automatic:
+                if args.stage != 'run':
+                    raise ValueError('Use run for automatic harnesses, or harness_auto.py prepare/generate/validate stages')
+                from harness_auto import HarnessBuilder
+                builder = HarnessBuilder(str(args.output.resolve()) + '.harness')
+                builder.prepare(args.config.resolve(), dict(repo=args.repo, commit=args.commit, target=args.target))
+                while True:
+                    builder.generate()
+                    code = builder.validate()
+                    if code != 2:
+                        break
+                if code:
+                    raise ValueError('Automatic harness validation failed; experiment not started')
+                args.config = builder.out / 'generated-experiment.json'
+        if args.stage in ('prepare', 'run'):
+            runner.prepare(args.config.resolve(), {} if automatic else dict(repo=args.repo, commit=args.commit, target=args.target))
         if args.stage in ('summarize', 'run'):
             runner.summarize()
         if args.stage in ('finish', 'run'):

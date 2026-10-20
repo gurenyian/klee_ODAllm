@@ -4,6 +4,7 @@ param(
     [string]$Repo,
     [string]$Commit,
     [string]$Target,
+    [switch]$AutoHarness,
     [string]$Distribution = 'Ubuntu-22.04',
     [string]$LinuxUser = 'root',
     [string]$PythonExecutable = 'python'
@@ -27,6 +28,27 @@ if ($Repo) {
 }
 if ($Commit) { $extra += @('--commit', $Commit) }
 if ($Target) { $extra += @('--target', $Target) }
+
+$manifestData = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 | ConvertFrom-Json
+$needsHarness = $AutoHarness -or [string]::IsNullOrEmpty([string]$manifestData.harness) -or $manifestData.harness -eq 'auto'
+if ($needsHarness) {
+    if (Test-Path -LiteralPath $Output) { throw 'Use a new output directory' }
+    $harnessOutput = [System.IO.Path]::GetFullPath($Output) + '.harness'
+    $harnessLinux = LinuxPath $harnessOutput
+    $harnessTool = LinuxPath (Join-Path $PSScriptRoot 'harness_auto.py')
+    & wsl -d $Distribution -u $LinuxUser -- python3 $harnessTool prepare --config $manifest --output $harnessLinux @extra
+    if ($LASTEXITCODE -ne 0) { throw 'Harness context collection failed; inspect the .harness sibling directory' }
+    while ($true) {
+        & $PythonExecutable (Join-Path $PSScriptRoot 'harness_auto.py') generate --output $harnessOutput
+        if ($LASTEXITCODE -ne 0) { throw 'Harness model request failed; inspect .harness/failure.json' }
+        & wsl -d $Distribution -u $LinuxUser -- python3 $harnessTool validate --output $harnessLinux
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($LASTEXITCODE -ne 2) { throw 'Harness validation failed or exhausted its budget/attempts; no experiment was started' }
+    }
+    $manifest = $harnessLinux + '/generated-experiment.json'
+    # Overrides have already been resolved and pinned by harness preparation.
+    $extra = @()
+}
 
 & wsl -d $Distribution -u $LinuxUser -- python3 $tool prepare --config $manifest --output $destination @extra
 if ($LASTEXITCODE -ne 0) { throw 'prepare failed; inspect failure.json and logs/' }

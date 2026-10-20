@@ -2,7 +2,7 @@
 
 本项目研究：在有限测试预算内，用 LLM 为昂贵的仓库内部依赖生成摘要，辅助 KLEE 探索新 commit 的修改区域，再用真实依赖回放生成输入，测量修改区域覆盖率和总成本。
 
-**当前状态：已有可配置的简单 C Commit 测试初版，以及原有 libgit2 固定案例复现。** 新入口接收仓库、commit、目标函数、源文件/编译参数和用户驱动，自动分析控制/内存写入相关依赖、探测成本、请求与检查 LLM 摘要，再运行两组 KLEE 和真实覆盖回放。尚未证明在真实项目评估集上提高覆盖率；原三个先导案例的修改行覆盖率相同，总计费耗时增加。
+**当前状态：已有可配置的简单 C Commit 测试初版、LLM 自动 harness 模块，以及原有 libgit2 固定案例复现。** 新入口接收仓库、commit、目标函数和源文件/编译参数，可从源码、头文件、调用者和原测试生成并验证 harness，也保留手动驱动入口；之后分析依赖、探测成本、请求与检查 LLM 摘要，再运行两组 KLEE 和真实覆盖回放。尚未证明在真实项目评估集上提高覆盖率；原三个先导案例的修改行覆盖率相同，总计费耗时增加。
 
 ## 通用初版入口
 
@@ -17,7 +17,12 @@ python3 examples/simple_commit/create_demo.py --directory evidence/demo-project
 python3 oda_commit.py run --config evidence/demo-project.json --output evidence/demo-run
 ```
 
-Windows + WSL 可运行 `run_commit.ps1 -Config <配置文件> -Output <新输出目录>`，模型请求在 Windows 侧进行。真实 libgit2 示例配置为 `examples/libgit2_unescape/experiment.json`。这里的自动化从用户提供合法驱动和构建参数开始，不包含为任意复杂项目自动生成初始化。
+Windows + WSL 可运行 `run_commit.ps1 -Config <配置文件> -Output <新输出目录>`，模型请求在 Windows 侧进行。手动 libgit2 配置为 `examples/libgit2_unescape/experiment.json`；自动生成使用下面的配置，详见 **[自动 harness 指南](docs/harness-auto.md)**。仓库的源文件和构建参数仍需提供，复杂对象的初始化依据不足时停止。
+
+```powershell
+.\run_commit.ps1 -Config .\examples\libgit2_unescape\auto-experiment.json `
+  -Output .\evidence\libgit-auto-01
+```
 
 ## 1. 已实现什么
 
@@ -59,6 +64,7 @@ flowchart TD
 ```text
 commit_policy_experiment.py   三个固定 commit 的选择、模型、检查与覆盖流程
 oda_commit.py                通用简单 C commit 的自动依赖/摘要/两组覆盖入口
+harness_auto.py              收集真实上下文、LLM 生成、失败反馈及有界验证
 run_commit.ps1               通用入口的 Windows + WSL 运行器
 include/oda_harness.h         用户驱动的原生观察接口
 examples/                    独立 Git 仓库创建器和真实 libgit2 配置/驱动

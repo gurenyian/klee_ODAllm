@@ -1,0 +1,144 @@
+{
+  "status": "passed",
+  "commit": "268daf175e76e88b9dfa7fabf0fc114b501f1bbb",
+  "parent": "598a8952febc50ea0c6184a375075816adac65af",
+  "target": "target.c::process",
+  "budget_seconds": 180,
+  "groups": {
+    "baseline": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=128",
+          "--max-time=150s",
+          "--output-dir=<EXPERIMENT_RUN>/klee/final-baseline",
+          "<EXPERIMENT_RUN>/build/real/program.bc"
+        ],
+        "seconds": 30.708041835000017,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-baseline",
+        "directory": "<EXPERIMENT_RUN>/klee/final-baseline",
+        "counts": {
+          "completed paths": 4096,
+          "partially completed paths": 0,
+          "generated tests": 4
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 4,
+      "coverage": {
+        "changed_lines_total": 2,
+        "changed_lines_hit": 2,
+        "changed_lines": [
+          9,
+          10
+        ],
+        "changed_lines_covered": [
+          9,
+          10
+        ],
+        "target_lines_total": 12,
+        "target_lines_hit": 12,
+        "target_branch_sides_total": 4,
+        "target_branch_sides_hit": 4,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 39.799829568004725,
+      "budget_exceeded": false
+    },
+    "policy": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=128",
+          "--max-time=143s",
+          "--output-dir=<EXPERIMENT_RUN>/klee/final-policy",
+          "<EXPERIMENT_RUN>/build/real/program.bc"
+        ],
+        "seconds": 30.65234067199998,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-policy",
+        "directory": "<EXPERIMENT_RUN>/klee/final-policy",
+        "counts": {
+          "completed paths": 4096,
+          "partially completed paths": 0,
+          "generated tests": 4
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 4,
+      "coverage": {
+        "changed_lines_total": 2,
+        "changed_lines_hit": 2,
+        "changed_lines": [
+          9,
+          10
+        ],
+        "changed_lines_covered": [
+          9,
+          10
+        ],
+        "target_lines_total": 12,
+        "target_lines_hit": 12,
+        "target_branch_sides_total": 4,
+        "target_branch_sides_hit": 4,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 45.959484060008094,
+      "budget_exceeded": false
+    }
+  },
+  "adopted_summaries": [],
+  "adoption": [],
+  "policy_preparation_seconds": 6.2101193120033145,
+  "common_setup_seconds": 1.8475548830000434,
+  "accounting": "Each group charges its final KLEE + real replay. Policy additionally charges AST/diff analysis, real and prefix probes, model requests, validation and policy builds/audit. Common Git checkout and initial real builds, coverage export and report are excluded. Automatic harness context/model/validation cost is shared and charged in full to BOTH groups.",
+  "limitations": [
+    "offline, bounded harness only; sampled behavior checking is not equivalence proof",
+    "prefix-stop profiling measures whole-driver effects, not exclusive per-function time",
+    "local variable taint and syntactic writes; complex alias/control dependence is incomplete"
+  ],
+  "harness_generation": {
+    "seconds": 8.979510906004748,
+    "evidence_directory": "<HARNESS_RUN>",
+    "commit": "268daf175e76e88b9dfa7fabf0fc114b501f1bbb",
+    "target_key": "target.c::process",
+    "harness_sha256": "6948c99f622c89827642e4adec0790da8073a776752f15d99bb22df8be99101a",
+    "attempt": 1,
+    "context_sha256": "8b1d732772490c2add4c9e59bc5b3f250982edb17dfbf17da9dabe276d53df2f",
+    "cflags": [
+      "-std=c11",
+      "-I."
+    ],
+    "sources": [
+      "target.c",
+      "dependency.c"
+    ],
+    "config_sha256": "f56e9d5727452ebc096758b7441022de43987b264f4de5a16be3c37661f7cdec",
+    "model_requests": 1,
+    "model_request_failures": 0
+  },
+  "shared_harness_generation_seconds": 8.979510906004748,
+  "fresh_model_requests": 1,
+  "model_request_failures": 0,
+  "dependency_model_requests": 0,
+  "harness_model_requests": 1
+}

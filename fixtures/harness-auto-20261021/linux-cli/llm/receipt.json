@@ -1,0 +1,23 @@
+{
+  "fresh_request": true,
+  "requested_model": "deepseek-chat",
+  "prompt_sha256": "004437b786058a4a5428c60d27b59153c0dfe20e23e8da8e779da89401616ea7",
+  "response_id": "447c3ad7-90a1-49bb-a2f9-f29e4db49731",
+  "returned_model": "deepseek-flash",
+  "response_sha256": "58e88032ad11c622bfbbe4e64fb52c3f59495f64a90505b3fd0e9a645ab6afd8",
+  "usage": {
+    "completion_tokens": 484,
+    "prompt_tokens": 3904,
+    "total_tokens": 4388,
+    "completion_tokens_details": null,
+    "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cache_write_tokens": null,
+      "cached_tokens": 3456
+    },
+    "prompt_cache_hit_tokens": 3456,
+    "prompt_cache_miss_tokens": 448
+  },
+  "failure": null,
+  "seconds": 22.686763729000063
+}

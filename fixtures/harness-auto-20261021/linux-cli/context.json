@@ -1,0 +1,362 @@
+{
+  "commit": "268daf175e76e88b9dfa7fabf0fc114b501f1bbb",
+  "parent": "598a8952febc50ea0c6184a375075816adac65af",
+  "target": {
+    "key": "target.c::process",
+    "file": "target.c",
+    "name": "process",
+    "static": false,
+    "signature": "int (unsigned int)",
+    "begin": 21,
+    "end": 281,
+    "body_begin": 49,
+    "body_end": 281,
+    "first_line": 2,
+    "last_line": 14,
+    "source": "int process(unsigned input)\n{\n    int discarded = ignored(input);\n    (void)discarded;\n    unsigned flag = 0;\n    save_flag(&flag, input);\n    int score = classify(input);\n    if (score == 12) {\n        return 100;\n    }\n    if (flag) return 2;\n    return 0;\n}",
+    "calls": [
+      "classify",
+      "ignored",
+      "save_flag"
+    ],
+    "condition_dependencies": [
+      "classify"
+    ],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "ignored",
+        "offset": 71,
+        "argument_types": [
+          "unsigned int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 4,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "save_flag",
+        "offset": 135,
+        "argument_types": [
+          "unsigned int *",
+          "unsigned int"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 7,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "classify",
+        "offset": 176,
+        "argument_types": [
+          "unsigned int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 8,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "dependency.c::classify",
+      "dependency.c::ignored",
+      "dependency.c::save_flag"
+    ],
+    "external_calls": [],
+    "condition_edges": [
+      "dependency.c::classify"
+    ],
+    "changed": true,
+    "reachable": true,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": true,
+    "shared_change_protection": [],
+    "subtree": [
+      "dependency.c::classify",
+      "dependency.c::count_bits",
+      "dependency.c::ignored",
+      "dependency.c::save_flag",
+      "target.c::process"
+    ]
+  },
+  "functions": [
+    {
+      "key": "target.c::process",
+      "file": "target.c",
+      "name": "process",
+      "static": false,
+      "signature": "int (unsigned int)",
+      "begin": 21,
+      "end": 281,
+      "body_begin": 49,
+      "body_end": 281,
+      "first_line": 2,
+      "last_line": 14,
+      "source": "int process(unsigned input)\n{\n    int discarded = ignored(input);\n    (void)discarded;\n    unsigned flag = 0;\n    save_flag(&flag, input);\n    int score = classify(input);\n    if (score == 12) {\n        return 100;\n    }\n    if (flag) return 2;\n    return 0;\n}",
+      "calls": [
+        "classify",
+        "ignored",
+        "save_flag"
+      ],
+      "condition_dependencies": [
+        "classify"
+      ],
+      "return_dependencies": [],
+      "writes": [],
+      "call_sites": [
+        {
+          "callee": "ignored",
+          "offset": 71,
+          "argument_types": [
+            "unsigned int"
+          ],
+          "pointer_arguments_may_write": false,
+          "line": 4,
+          "return_affects_condition": false
+        },
+        {
+          "callee": "save_flag",
+          "offset": 135,
+          "argument_types": [
+            "unsigned int *",
+            "unsigned int"
+          ],
+          "pointer_arguments_may_write": true,
+          "line": 7,
+          "return_affects_condition": false
+        },
+        {
+          "callee": "classify",
+          "offset": 176,
+          "argument_types": [
+            "unsigned int"
+          ],
+          "pointer_arguments_may_write": false,
+          "line": 8,
+          "return_affects_condition": true
+        }
+      ],
+      "leaf": false,
+      "edges": [
+        "dependency.c::classify",
+        "dependency.c::ignored",
+        "dependency.c::save_flag"
+      ],
+      "external_calls": [],
+      "condition_edges": [
+        "dependency.c::classify"
+      ],
+      "changed": true,
+      "reachable": true,
+      "relevant_reasons": [
+        "syntactic memory/global write in function or its dependency subtree",
+        "conservative possible write through a pointer argument"
+      ],
+      "protected": true,
+      "shared_change_protection": [],
+      "subtree": [
+        "dependency.c::classify",
+        "dependency.c::count_bits",
+        "dependency.c::ignored",
+        "dependency.c::save_flag",
+        "target.c::process"
+      ]
+    },
+    {
+      "key": "dependency.c::count_bits",
+      "file": "dependency.c",
+      "name": "count_bits",
+      "static": true,
+      "signature": "unsigned int (unsigned int)",
+      "begin": 21,
+      "end": 195,
+      "body_begin": 64,
+      "body_end": 195,
+      "first_line": 2,
+      "last_line": 9,
+      "source": "static unsigned count_bits(unsigned input)\n{\n    unsigned count = 0;\n    for (unsigned i = 0; i < 12; ++i) {\n        if ((input >> i) & 1u) ++count;\n    }\n    return count;\n}",
+      "calls": [],
+      "condition_dependencies": [],
+      "return_dependencies": [],
+      "writes": [],
+      "call_sites": [],
+      "leaf": true,
+      "edges": [],
+      "external_calls": [],
+      "condition_edges": [],
+      "changed": false,
+      "reachable": true,
+      "relevant_reasons": [
+        "return/control dependency (direct, local taint, or transitive callee)"
+      ],
+      "protected": false,
+      "shared_change_protection": [],
+      "subtree": [
+        "dependency.c::count_bits"
+      ]
+    },
+    {
+      "key": "dependency.c::classify",
+      "file": "dependency.c",
+      "name": "classify",
+      "static": false,
+      "signature": "int (unsigned int)",
+      "begin": 197,
+      "end": 264,
+      "body_begin": 226,
+      "body_end": 264,
+      "first_line": 11,
+      "last_line": 14,
+      "source": "int classify(unsigned input)\n{\n    return (int)count_bits(input);\n}",
+      "calls": [
+        "count_bits"
+      ],
+      "condition_dependencies": [],
+      "return_dependencies": [
+        "count_bits"
+      ],
+      "writes": [],
+      "call_sites": [
+        {
+          "callee": "count_bits",
+          "offset": 244,
+          "argument_types": [
+            "unsigned int"
+          ],
+          "pointer_arguments_may_write": false,
+          "line": 13,
+          "return_affects_condition": false
+        }
+      ],
+      "leaf": false,
+      "edges": [
+        "dependency.c::count_bits"
+      ],
+      "external_calls": [],
+      "condition_edges": [],
+      "changed": false,
+      "reachable": true,
+      "relevant_reasons": [
+        "return/control dependency (direct, local taint, or transitive callee)"
+      ],
+      "protected": false,
+      "shared_change_protection": [],
+      "subtree": [
+        "dependency.c::classify",
+        "dependency.c::count_bits"
+      ]
+    },
+    {
+      "key": "dependency.c::save_flag",
+      "file": "dependency.c",
+      "name": "save_flag",
+      "static": false,
+      "signature": "void (unsigned int *, unsigned int)",
+      "begin": 266,
+      "end": 338,
+      "body_begin": 312,
+      "body_end": 338,
+      "first_line": 16,
+      "last_line": 19,
+      "source": "void save_flag(unsigned *out, unsigned input)\n{\n    *out = input & 1u;\n}",
+      "calls": [],
+      "condition_dependencies": [],
+      "return_dependencies": [],
+      "writes": [
+        {
+          "offset": 318,
+          "memory": true,
+          "global_state": false
+        }
+      ],
+      "call_sites": [],
+      "leaf": true,
+      "edges": [],
+      "external_calls": [],
+      "condition_edges": [],
+      "changed": false,
+      "reachable": true,
+      "relevant_reasons": [
+        "syntactic memory/global write in function or its dependency subtree"
+      ],
+      "protected": false,
+      "shared_change_protection": [],
+      "subtree": [
+        "dependency.c::save_flag"
+      ]
+    },
+    {
+      "key": "dependency.c::ignored",
+      "file": "dependency.c",
+      "name": "ignored",
+      "static": false,
+      "signature": "int (unsigned int)",
+      "begin": 340,
+      "end": 401,
+      "body_begin": 368,
+      "body_end": 401,
+      "first_line": 21,
+      "last_line": 24,
+      "source": "int ignored(unsigned input)\n{\n    return (int)(input & 7u);\n}",
+      "calls": [],
+      "condition_dependencies": [],
+      "return_dependencies": [],
+      "writes": [],
+      "call_sites": [],
+      "leaf": true,
+      "edges": [],
+      "external_calls": [],
+      "condition_edges": [],
+      "changed": false,
+      "reachable": true,
+      "relevant_reasons": [],
+      "protected": false,
+      "shared_change_protection": [],
+      "subtree": [
+        "dependency.c::ignored"
+      ]
+    }
+  ],
+  "files": {
+    "target.c": {
+      "text": "#include \"project.h\"\nint process(unsigned input)\n{\n    int discarded = ignored(input);\n    (void)discarded;\n    unsigned flag = 0;\n    save_flag(&flag, input);\n    int score = classify(input);\n    if (score == 12) {\n        return 100;\n    }\n    if (flag) return 2;\n    return 0;\n}\n",
+      "sha256": "44422f23fc4af0ac3d2906ee03f239108c3ab94ecd42be4284b9b54afc7cc425",
+      "role": "translation_unit"
+    },
+    "dependency.c": {
+      "text": "#include \"project.h\"\nstatic unsigned count_bits(unsigned input)\n{\n    unsigned count = 0;\n    for (unsigned i = 0; i < 12; ++i) {\n        if ((input >> i) & 1u) ++count;\n    }\n    return count;\n}\n\nint classify(unsigned input)\n{\n    return (int)count_bits(input);\n}\n\nvoid save_flag(unsigned *out, unsigned input)\n{\n    *out = input & 1u;\n}\n\nint ignored(unsigned input)\n{\n    return (int)(input & 7u);\n}\n",
+      "sha256": "309402db140e5217f38058b75858dd8514589e1b3bea3494e5f618b39ab537a7",
+      "role": "translation_unit"
+    },
+    "project.h": {
+      "text": "int process(unsigned input);\nint classify(unsigned input);\nvoid save_flag(unsigned *out, unsigned input);\nint ignored(unsigned input);\n",
+      "sha256": "ad98fd0afbf502b572becf3e811519600d99f8aa43dcdf8aa0e886ef8efe51e1",
+      "role": "header_or_caller"
+    }
+  },
+  "omitted_context_files": [],
+  "discovered_test_files": [],
+  "caller_functions": [],
+  "cflags": [
+    "-std=c11",
+    "-I."
+  ],
+  "available_function_names": [
+    "classify",
+    "count_bits",
+    "ignored",
+    "process",
+    "save_flag"
+  ],
+  "symbolic_policy": {
+    "array": "oda_input",
+    "bytes": 1,
+    "meaning": "Unconstrained tool-managed bytes; map deterministically to bounded valid arguments, do not add assumptions"
+  },
+  "requested_scope": "Input low four bits in [0,15]; observe process return.",
+  "observation_api": "#ifndef ODA_HARNESS_H\n#define ODA_HARNESS_H\n#include <stddef.h>\n#include <klee/klee.h>\n/* Observe every return/output/state field relevant to the operation. Avoid\n * pointer addresses and uninitialized structure padding. */\n#ifdef ODA_NATIVE\n#include <stdio.h>\nstatic inline void oda_observe(const void *data, size_t length)\n{\n    const unsigned char *p = (const unsigned char *)data;\n    fputs(\"ODA:\", stdout);\n    for (size_t i = 0; i < length; ++i) printf(\"%02x\", p[i]);\n    putchar('\\n');\n}\n#else\nstatic inline void oda_observe(const void *data, size_t length)\n{\n    (void)data;\n    (void)length;\n}\n#endif\n#endif\n"
+}

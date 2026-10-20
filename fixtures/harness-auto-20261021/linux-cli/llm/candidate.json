@@ -1,0 +1,40 @@
+{
+  "includes": [
+    "project.h",
+    "stdint.h"
+  ],
+  "setup_code": "unsigned int input = 0u;\nint ret = 0;",
+  "input_code": "input = (unsigned int)(oda_input[0] & 0x0Fu);",
+  "call_code": "ret = process(input);",
+  "observation_code": "oda_observe(&ret, sizeof(ret));",
+  "cleanup_code": "",
+  "input_contract": "Single symbolic byte oda_input[0] (0..255) is masked with 0x0F to yield input in [0,15], matching the requested scope (low four bits). The mask is a deterministic mapping, not an assumption; all 256 byte values map into the valid range. input is a plain unsigned int passed by value to process(unsigned). No aliasing, no pointers, no buffers. Only the int return of process is observed in full via oda_observe. process internally calls ignored, save_flag (writes to its local flag), and classify/count_bits; these are real dependencies and need no fixture initialization.",
+  "source_evidence": [
+    {
+      "file": "target.c",
+      "quote": "int process(unsigned input)",
+      "reason": "Target signature takes a single unsigned int by value; harness passes input directly."
+    },
+    {
+      "file": "target.c",
+      "quote": "int score = classify(input);\n    if (score == 12) {\n        return 100;\n    }\n    if (flag) return 2;\n    return 0;",
+      "reason": "Return value is int; harness captures and observes the int return."
+    },
+    {
+      "file": "dependency.c",
+      "quote": "static unsigned count_bits(unsigned input)\n{\n    unsigned count = 0;\n    for (unsigned i = 0; i < 12; ++i) {",
+      "reason": "classify counts bits 0..11, so only low 12 bits matter; low four bits scope is a subset and valid."
+    },
+    {
+      "file": "dependency.c",
+      "quote": "void save_flag(unsigned *out, unsigned input)\n{\n    *out = input & 1u;\n}",
+      "reason": "save_flag writes only to process's local flag; no external state to initialize or observe."
+    },
+    {
+      "file": "project.h",
+      "quote": "int process(unsigned input);",
+      "reason": "Declaration confirms the callable prototype used in call_code."
+    }
+  ],
+  "unknowns": []
+}

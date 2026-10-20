@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "seconds": 8.979510906004748,
+  "evidence_directory": "<HARNESS_RUN>",
+  "commit": "268daf175e76e88b9dfa7fabf0fc114b501f1bbb",
+  "target_key": "target.c::process",
+  "harness_sha256": "6948c99f622c89827642e4adec0790da8073a776752f15d99bb22df8be99101a",
+  "attempt": 1,
+  "context_sha256": "8b1d732772490c2add4c9e59bc5b3f250982edb17dfbf17da9dabe276d53df2f",
+  "cflags": [
+    "-std=c11",
+    "-I."
+  ],
+  "sources": [
+    "target.c",
+    "dependency.c"
+  ],
+  "config_sha256": "f56e9d5727452ebc096758b7441022de43987b264f4de5a16be3c37661f7cdec",
+  "model_requests": 1,
+  "model_request_failures": 0,
+  "validation": {
+    "status": "passed",
+    "probe": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=klee",
+        "--max-memory=2048",
+        "--only-output-states-covering-new",
+        "--max-tests=128",
+        "--max-time=2s",
+        "--output-dir=<HARNESS_RUN>/klee/harness-1-probe",
+        "<HARNESS_RUN>/build/harness-1/program.bc"
+      ],
+      "seconds": 2.2426024170000005,
+      "exit_code": 0,
+      "watchdog_timeout": false,
+      "log": "logs/harness-1-probe",
+      "directory": "<HARNESS_RUN>/klee/harness-1-probe",
+      "counts": {
+        "completed paths": 0,
+        "partially completed paths": 672,
+        "generated tests": 2
+      },
+      "time_limit_reached": true,
+      "errors": [],
+      "unresolved_declarations": [],
+      "external_calls": []
+    },
+    "concrete_inputs": 2,
+    "coverage": {
+      "changed_lines_total": 2,
+      "changed_lines_hit": 1,
+      "changed_lines": [
+        9,
+        10
+      ],
+      "changed_lines_covered": [
+        9
+      ],
+      "target_lines_total": 12,
+      "target_lines_hit": 10,
+      "target_branch_sides_total": 4,
+      "target_branch_sides_hit": 3,
+      "all_dependencies_real": true,
+      "whole_application_reachability_claim": false
+    },
+    "proof": false,
+    "scope": "bounded KLEE memory/error checks and native replay; not full application reachability"
+  },
+  "limitations": [
+    "Source quotes and local taint are evidence, not proof of valid object invariants.",
+    "No automatic application-entry reachability or complete observation/alias analysis."
+  ]
+}
