@@ -1,0 +1,50 @@
+{
+  "cases": [
+    {
+      "id": "int64",
+      "sha": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+      "target": "git_config_parse_int64",
+      "file": "src/libgit2/config.c",
+      "kind": "integer",
+      "dependencies": [
+        "git__strntol64"
+      ]
+    },
+    {
+      "id": "boolean",
+      "sha": "6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+      "target": "git_config_parse_bool",
+      "file": "src/libgit2/config.c",
+      "kind": "boolean",
+      "dependencies": [
+        "git__parse_bool",
+        "git_config_parse_int32"
+      ]
+    },
+    {
+      "id": "unescape",
+      "sha": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "target": "git_buf_text_unescape",
+      "file": "src/buf_text.c",
+      "kind": "unescape",
+      "dependencies": [
+        "git__unescape"
+      ]
+    }
+  ],
+  "execution_mode": "offline_profile_then_generate",
+  "online_state_injection": false,
+  "budget_seconds": 300,
+  "dependency_probe_seconds": 5,
+  "leaf_escalation": "same implemented cost rule; 5s is KLEE probe limit, not an inclusive function-time measurement",
+  "nonleaf_rule": "priority candidate; cheap probes retain original",
+  "max_tests": 512,
+  "repeat_count": 1,
+  "baseline": "same driver and original dependencies",
+  "protected": "all selected target changed code and modified dependency bodies",
+  "caveat": "pilot; no promised coverage improvement; same domain in all groups",
+  "path_pressure_threshold": 64,
+  "driver_source": "deterministic generation from frozen domain; not an LLM claim",
+  "implemented_cost_rule": "original probe wall >= 4.5s OR completed+partial paths >= 64",
+  "measurement_exclusions": "common native library/replay builds, frozen fixture/driver setup, post-run coverage export and report generation; retained engineering failures are outside formal repetitions"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "decisions": [
+    {
+      "function": "git__strntol64",
+      "nonleaf": true,
+      "ordinary_calls": [
+        "__ctype_b_loc",
+        "git_error_set",
+        "git_error_set"
+      ],
+      "protected_changed_body": false,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/probe-git__strntol64-attempt2-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/probe-git__strntol64.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 6.668165983999998,
+        "log": "int64/probe-git__strntol64-attempt2-klee.log",
+        "counts": {
+          "completed paths": 6,
+          "partially completed paths": 0,
+          "generated tests": 6
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/probe-git__strntol64-attempt2-klee",
+        "timeout": false,
+        "tests": 6
+      },
+      "path_pressure": 6,
+      "expensive": true,
+      "request_llm": true,
+      "decision": "candidate",
+      "reason": "cost-limited nonleaf candidate"
+    }
+  ],
+  "source_analysis_seconds": 0.49651825599999455,
+  "preparation_wall_seconds": 7.525311447,
+  "diagnostic_model": "reused historical LLM No-op, excluded TLS diagnostic state",
+  "leaf_definition": "direct ordinary CallExpr in compile-database AST; builtins excluded",
+  "classification_is_not_runtime_injection": true
+}

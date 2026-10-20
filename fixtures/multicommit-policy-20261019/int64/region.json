@@ -1,0 +1,15 @@
+{
+  "file": "src/libgit2/config.c",
+  "target": "git_config_parse_int64",
+  "first_line": 1423,
+  "last_line": 1467,
+  "changed_lines": [
+    1434,
+    1435,
+    1440,
+    1441,
+    1446,
+    1447
+  ],
+  "whole_commit_coverage": false
+}

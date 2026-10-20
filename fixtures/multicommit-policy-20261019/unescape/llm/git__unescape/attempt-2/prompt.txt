@@ -1,0 +1,163 @@
+Generate a C dependency summary for a KLEE test-generation experiment.
+Return STRICT JSON, exactly these keys: function, preconditions, summary_code,
+preserved_behaviors, unmodeled_effects, unknowns, reasoning.
+function must equal the requested function. preconditions must copy the supplied
+domain JSON without weakening or narrowing. summary_code must define ONLY the
+requested function with the exact source signature, no includes or directives.
+Derive its observable input/output relationship from the supplied real code and
+call context. Preserve status, output parameters, pointer offsets and mutable
+buffer bytes. Do not implement the tested caller or its commit changes.
+No fresh symbolic values, klee APIs, assume/assert, nondeterministic values,
+allocation, I/O, calling the original function, or introducing helper functions.
+Existing integer types and constants from the headers are available.
+The frozen caller domain is intentional and identical for every compared method.
+Use it to simplify unreachable cases. Prefer bounded loops and bitwise/select
+expressions over data-dependent branches if equivalent; preserve precise effects
+including the remaining bytes after a string terminator. Never just return a
+constant unless it follows from this implementation under ALL supplied inputs.
+Diagnostic TLS/text state is excluded; no other unknown effects may be dropped.
+If context is insufficient, list unknowns rather than inventing semantics.
+This is test generation for real coverage, not satisfying a target correctness
+oracle. No target expected outputs are supplied.
+CONTEXT:
+{
+  "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "target": "git_buf_text_unescape",
+  "function": {
+    "function": "git__unescape",
+    "file": "src/util.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/util.c",
+    "first_line": 483,
+    "last_line": 499,
+    "code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+    "calls": [],
+    "control_nodes": [
+      "ForStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt"
+    ],
+    "direct_store_kinds": [
+      "UnaryOperator",
+      "UnaryOperator"
+    ],
+    "sha256": "32a356cd1076f4cb8e2b035e41158463acaa21dd80da42eb391dcab0a45cb476",
+    "ast_seconds": 0.1108360630000007
+  },
+  "caller": {
+    "function": "git_buf_text_unescape",
+    "file": "src/buf_text.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/buf_text.c",
+    "first_line": 58,
+    "last_line": 61,
+    "code": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+    "calls": [
+      "git__unescape"
+    ],
+    "control_nodes": [],
+    "direct_store_kinds": [
+      "MemberExpr"
+    ],
+    "sha256": "2bb4ff7670de94fde86389bfdc71b462930731d77e3453655374abc5d0ed34e1",
+    "ast_seconds": 0.09226222499999892
+  },
+  "supporting_implementations": [
+    {
+      "function": "git__unescape",
+      "file": "src/util.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/util.c",
+      "first_line": 483,
+      "last_line": 499,
+      "code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+      "calls": [],
+      "control_nodes": [
+        "ForStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt"
+      ],
+      "direct_store_kinds": [
+        "UnaryOperator",
+        "UnaryOperator"
+      ],
+      "sha256": "32a356cd1076f4cb8e2b035e41158463acaa21dd80da42eb391dcab0a45cb476",
+      "ast_seconds": 0.1108360630000007
+    },
+    {
+      "function": "git_buf_text_unescape",
+      "file": "src/buf_text.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/buf_text.c",
+      "first_line": 58,
+      "last_line": 61,
+      "code": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+      "calls": [
+        "git__unescape"
+      ],
+      "control_nodes": [],
+      "direct_store_kinds": [
+        "MemberExpr"
+      ],
+      "sha256": "2bb4ff7670de94fde86389bfdc71b462930731d77e3453655374abc5d0ed34e1",
+      "ast_seconds": 0.09226222499999892
+    }
+  ],
+  "domain": {
+    "raw_bytes": 12,
+    "encoding": "each raw byte 0..2 maps to a,b,backslash",
+    "string_length": 12,
+    "nul_index": 12,
+    "object_bytes": 21,
+    "observations": [
+      "return_length",
+      "all 21 mutable input bytes"
+    ],
+    "nonaliasing": true
+  },
+  "input_builder": "\n#define RAW_N 12\nstatic void make_value(const unsigned char *raw, char *value) {\n    const char alphabet[] = {97,98,92,0};\n    unsigned i;\n    for (i = 0; i < 12; ++i) value[i] = alphabet[raw[i]];\n    value[12] = 0;\n}\n",
+  "selected_reason": "leaf escalated by measured cost/path pressure",
+  "analysis_mode": "offline fixed driver, not runtime ExecutionState"
+}
+VALIDATION FEEDBACK FOR A NEW CANDIDATE:
+The first candidate retained the generic implementation and did not actually
+reduce its control flow. It is NOT adopted. Specialize to the precise supplied
+domain instead of copying original source. Eliminate unreachable whitespace,
+sign, arbitrary-base, locale and literal-string cases. No ordinary function
+calls are allowed in this refined summary. Integer bounds are standard C99
+INT64_MAX/UINT64_MAX; all input bytes are ASCII in the supplied domains.
+For a fixed-length mutable buffer use a bounded scan and branchless state/index
+updates where possible, preserving bytes beyond the new terminator exactly.
+Use the existing source to derive failure writes and end-pointer behavior, not
+an imagined contract. The numeric caller has a nonempty decimal digit run of
+one of the supplied lengths; unescape has exactly 12 non-NUL input characters.
+You may provide a constant result only if the supplied domain proves it.
+Do not narrow the preconditions. unknowns must be empty only when every needed
+behavior is derived; omit the extra type=json_object field from the JSON.
+PREVIOUS CANDIDATE:
+{
+  "type": "json_object",
+  "function": "git__unescape",
+  "preconditions": {
+    "raw_bytes": 12,
+    "encoding": "each raw byte 0..2 maps to a,b,backslash",
+    "string_length": 12,
+    "nul_index": 12,
+    "object_bytes": 21,
+    "observations": [
+      "return_length",
+      "all 21 mutable input bytes"
+    ],
+    "nonaliasing": true
+  },
+  "summary_code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++;\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (size_t)(pos - str);\n}",
+  "preserved_behaviors": [
+    "Returns the number of bytes in the unescaped string (pos - str).",
+    "Copies each non-escaped byte to its compacted position; a backslash followed by a non-NUL byte is dropped and the following byte is copied.",
+    "A trailing backslash at the end of the string (followed by NUL) is treated as a literal backslash and copied.",
+    "When compaction occurs, writes a NUL terminator at the new end position; bytes after that terminator in the buffer are left unchanged.",
+    "When no compaction occurs (no backslash-escapes present), the buffer is unchanged and the return value equals the original string length.",
+    "All 21 mutable input bytes are preserved except for the compacted prefix and the single NUL terminator written at the new end."
+  ],
+  "unmodeled_effects": [],
+  "unknowns": [],
+  "reasoning": "The domain fixes a 12-byte string of characters from {a,b,backslash} followed by NUL at index 12, in a 21-byte non-aliasing buffer. The loop scans from str; on a backslash with a non-NUL successor it skips the backslash and copies the successor; otherwise it copies the current byte. pos advances once per output byte, scan advances once per input byte (twice on an escape). Since the string is NUL-terminated at index 12, the loop terminates there. If any escape occurred, pos < scan at termination and a NUL is written at pos; otherwise pos == scan and no write occurs. The return value is pos - str, the unescaped length. Bytes beyond the written terminator (up to index 20) are untouched. No other side effects exist, so the summary reproduces the exact input/output relationship for all domain inputs."
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "decisions": [
+    {
+      "function": "git__unescape",
+      "nonleaf": false,
+      "ordinary_calls": [],
+      "protected_changed_body": false,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 1.3137573940000067,
+        "log": "unescape/probe-git__unescape-klee.log",
+        "counts": {
+          "completed paths": 377,
+          "partially completed paths": 0,
+          "generated tests": 377
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape-klee",
+        "timeout": false,
+        "tests": 377
+      },
+      "path_pressure": 377,
+      "expensive": true,
+      "request_llm": true,
+      "decision": "candidate",
+      "reason": "leaf escalated by measured cost/path pressure"
+    }
+  ],
+  "source_analysis_seconds": 0.20309828799999963,
+  "preparation_wall_seconds": 1.813200399000003,
+  "diagnostic_model": "reused historical LLM No-op, excluded TLS diagnostic state",
+  "leaf_definition": "direct ordinary CallExpr in compile-database AST; builtins excluded",
+  "classification_is_not_runtime_injection": true
+}

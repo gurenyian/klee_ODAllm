@@ -1,0 +1,30 @@
+{
+  "changed_lines_hit": 6,
+  "changed_lines_total": 6,
+  "changed_lines_executable": [
+    1434,
+    1435,
+    1440,
+    1441,
+    1446,
+    1447
+  ],
+  "changed_lines_covered": [
+    1434,
+    1435,
+    1440,
+    1441,
+    1446,
+    1447
+  ],
+  "target_lines_hit": 26,
+  "target_lines_total": 30,
+  "target_branch_sides_hit": 22,
+  "target_branch_sides_total": 30,
+  "native_replay_exit_code": 0,
+  "native_replay_seconds": 0.031957848000018885,
+  "unique_inputs": 18,
+  "ktests": 18,
+  "all_dependencies_real": true,
+  "whole_commit_coverage": false
+}

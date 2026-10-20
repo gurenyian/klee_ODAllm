@@ -1,0 +1,6 @@
+{
+  "schema": "exact function/domain, no unknowns or forbidden APIs",
+  "consistency": "numeric seeded samples plus boundaries; unescape all 3^12 inputs; two output sentinels",
+  "cost": "candidate probe <= 90 percent of original probe wall time, same 5s limit; otherwise retain real",
+  "scope": "offline pilot, not proof or a statistically stable speedup claim"
+}

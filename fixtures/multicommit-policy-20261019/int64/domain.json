@@ -1,0 +1,27 @@
+{
+  "raw_bytes": 21,
+  "selector_lengths": [
+    1,
+    10,
+    16,
+    19
+  ],
+  "suffixes": [
+    "K",
+    "M",
+    "G"
+  ],
+  "first_digit": "1..9",
+  "remaining_digits": "0..9",
+  "base": 0,
+  "object_bytes": 21,
+  "observations": [
+    "return_status",
+    "output integer",
+    "end pointer for parser"
+  ],
+  "nonaliasing": true,
+  "excluded_effects": [
+    "diagnostic_thread_local_state"
+  ]
+}

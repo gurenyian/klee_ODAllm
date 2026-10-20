@@ -1,0 +1,20 @@
+{
+  "changed_lines_hit": 1,
+  "changed_lines_total": 1,
+  "changed_lines_executable": [
+    1446
+  ],
+  "changed_lines_covered": [
+    1446
+  ],
+  "target_lines_hit": 10,
+  "target_lines_total": 11,
+  "target_branch_sides_hit": 4,
+  "target_branch_sides_total": 6,
+  "native_replay_exit_code": 0,
+  "native_replay_seconds": 0.03459429399998726,
+  "unique_inputs": 8,
+  "ktests": 8,
+  "all_dependencies_real": true,
+  "whole_commit_coverage": false
+}

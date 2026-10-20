@@ -1,0 +1,44 @@
+{
+  "function": "git__strntol64",
+  "preconditions": {
+    "raw_bytes": 21,
+    "selector_lengths": [
+      1,
+      10,
+      16,
+      19
+    ],
+    "suffixes": [
+      "K",
+      "M",
+      "G"
+    ],
+    "first_digit": "1..9",
+    "remaining_digits": "0..9",
+    "base": 0,
+    "object_bytes": 21,
+    "observations": [
+      "return_status",
+      "output integer",
+      "end pointer for parser"
+    ],
+    "nonaliasing": true,
+    "excluded_effects": [
+      "diagnostic_thread_local_state"
+    ]
+  },
+  "summary_code": "int git__strntol64(int64_t *result, const char *nptr, size_t nptr_len, const char **endptr, int base)\n{\n\tconst char *p;\n\tint64_t n, nn, v;\n\tint c, ovfl, ndig;\n\n\tp = nptr;\n\tn = 0;\n\tndig = 0;\n\tovfl = 0;\n\n\t/* base is 0 in the domain; first char is '1'..'9' so base becomes 10 */\n\tbase = 10;\n\n\tfor (; nptr_len > 0; p++, ndig++, nptr_len--) {\n\t\tc = *p;\n\t\tv = base;\n\t\tif ('0' <= c && c <= '9')\n\t\t\tv = c - '0';\n\t\tif (v >= base)\n\t\t\tbreak;\n\t\tif (__builtin_mul_overflow(n, (int64_t)base, &nn) ||\n\t\t    __builtin_add_overflow(nn, v, &n)) {\n\t\t\tovfl = 1;\n\t\t\tcontinue;\n\t\t}\n\t}\n\n\tif (ndig == 0)\n\t\treturn -1;\n\n\tif (endptr)\n\t\t*endptr = p;\n\n\tif (ovfl)\n\t\treturn -1;\n\n\t*result = n;\n\treturn 0;\n}",
+  "preserved_behaviors": [
+    "base is always 0 in the domain and the first non-space character is '1'..'9', so base resolves to 10; whitespace, sign, hex/octal prefix, and invalid-base paths are unreachable and omitted.",
+    "Digit scanning consumes the leading run of '0'..'9' characters bounded by nptr_len, stopping at the first non-digit (the K/M/G suffix or NUL).",
+    "On success (no overflow, ndig>0) returns 0, writes the parsed int64 value to *result, and writes the pointer to the first non-digit character to *endptr when endptr is non-NULL.",
+    "On overflow returns -1, still writes *endptr (when non-NULL) to the first non-digit character, and does not write *result.",
+    "When ndig==0 returns -1 without writing *result or *endptr.",
+    "Only *result and *endptr are mutated; the input buffer is not modified."
+  ],
+  "unmodeled_effects": [
+    "git_error_set diagnostic thread-local error state (excluded by domain)."
+  ],
+  "unknowns": [],
+  "reasoning": "Under the frozen domain, base is 0 and the input begins with a digit '1'..'9' (no whitespace, no sign), so base auto-detection yields 10 and the hex/octal prefix skip is unreachable. The digit loop therefore consumes the leading decimal digit run of length 1, 10, 16, or 19, stopping at the K/M/G suffix or NUL, and sets endptr to that position. Overflow is detected with the same multiply/add overflow builtins; once overflow occurs iteration continues so endptr is still positioned at the first non-digit. The summary keeps the exact status, *result, and *endptr semantics while dropping unreachable whitespace, sign, arbitrary-base, locale, and literal-string paths, and uses no ordinary function calls."
+}

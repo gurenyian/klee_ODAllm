@@ -1,0 +1,269 @@
+{
+  "sha": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "node_id": "MDY6Q29tbWl0OTAxNjYyOjdiZjg3YWI2OTg3Y2Y2YjllMTY2ZTIzZDJkOWRiZGNkMjUxMWZiMzI=",
+  "commit": {
+    "author": {
+      "name": "Russell Belfer",
+      "email": "rb@github.com",
+      "date": "2012-11-28T17:58:48Z"
+    },
+    "committer": {
+      "name": "Russell Belfer",
+      "email": "rb@github.com",
+      "date": "2012-11-28T17:58:48Z"
+    },
+    "message": "Consolidate text buffer functions\n\nThere are many scattered functions that look into the contents of\nbuffers to do various text manipulations (such as escaping or\nunescaping data, calculating text stats, guessing if content is\nbinary, etc).  This groups all those functions together into a\nnew file and converts the code to use that.\n\nThis has two enhancements to existing functionality.  The old\ntext stats function is significantly rewritten and the BOM\ndetection code was extended (although largely we can't deal with\nanything other than a UTF8 BOM).",
+    "tree": {
+      "sha": "dcc8a92ce69b2a0d9d8cca98d67f0cc71177ce40",
+      "url": "https://api.github.com/repos/libgit2/libgit2/git/trees/dcc8a92ce69b2a0d9d8cca98d67f0cc71177ce40"
+    },
+    "url": "https://api.github.com/repos/libgit2/libgit2/git/commits/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/libgit2/libgit2/commits/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "html_url": "https://github.com/libgit2/libgit2/commit/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "comments_url": "https://api.github.com/repos/libgit2/libgit2/commits/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/comments",
+  "author": {
+    "login": "arrbee",
+    "id": 103350,
+    "node_id": "MDQ6VXNlcjEwMzM1MA==",
+    "avatar_url": "https://avatars.githubusercontent.com/u/103350?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/arrbee",
+    "html_url": "https://github.com/arrbee",
+    "followers_url": "https://api.github.com/users/arrbee/followers",
+    "following_url": "https://api.github.com/users/arrbee/following{/other_user}",
+    "gists_url": "https://api.github.com/users/arrbee/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/arrbee/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/arrbee/subscriptions",
+    "organizations_url": "https://api.github.com/users/arrbee/orgs",
+    "repos_url": "https://api.github.com/users/arrbee/repos",
+    "events_url": "https://api.github.com/users/arrbee/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/arrbee/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "arrbee",
+    "id": 103350,
+    "node_id": "MDQ6VXNlcjEwMzM1MA==",
+    "avatar_url": "https://avatars.githubusercontent.com/u/103350?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/arrbee",
+    "html_url": "https://github.com/arrbee",
+    "followers_url": "https://api.github.com/users/arrbee/followers",
+    "following_url": "https://api.github.com/users/arrbee/following{/other_user}",
+    "gists_url": "https://api.github.com/users/arrbee/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/arrbee/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/arrbee/subscriptions",
+    "organizations_url": "https://api.github.com/users/arrbee/orgs",
+    "repos_url": "https://api.github.com/users/arrbee/repos",
+    "events_url": "https://api.github.com/users/arrbee/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/arrbee/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "693021262ba0eeac2923bbce1b2262717019c807",
+      "url": "https://api.github.com/repos/libgit2/libgit2/commits/693021262ba0eeac2923bbce1b2262717019c807",
+      "html_url": "https://github.com/libgit2/libgit2/commit/693021262ba0eeac2923bbce1b2262717019c807"
+    }
+  ],
+  "stats": {
+    "total": 677,
+    "additions": 388,
+    "deletions": 289
+  },
+  "files": [
+    {
+      "sha": "3c5024e6c366b34325df9545c5cc66a341b93406",
+      "filename": "src/buf_text.c",
+      "status": "added",
+      "additions": 208,
+      "deletions": 0,
+      "changes": 208,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuf_text.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuf_text.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fbuf_text.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -0,0 +1,208 @@\n+/*\n+ * Copyright (C) 2009-2012 the libgit2 contributors\n+ *\n+ * This file is part of libgit2, distributed under the GNU GPL v2 with\n+ * a Linking Exception. For full terms see the included COPYING file.\n+ */\n+#include \"buf_text.h\"\n+\n+int git_buf_text_puts_escaped(\n+\tgit_buf *buf,\n+\tconst char *string,\n+\tconst char *esc_chars,\n+\tconst char *esc_with)\n+{\n+\tconst char *scan;\n+\tsize_t total = 0, esc_len = strlen(esc_with), count;\n+\n+\tif (!string)\n+\t\treturn 0;\n+\n+\tfor (scan = string; *scan; ) {\n+\t\t/* count run of non-escaped characters */\n+\t\tcount = strcspn(scan, esc_chars);\n+\t\ttotal += count;\n+\t\tscan += count;\n+\t\t/* count run of escaped characters */\n+\t\tcount = strspn(scan, esc_chars);\n+\t\ttotal += count * (esc_len + 1);\n+\t\tscan += count;\n+\t}\n+\n+\tif (git_buf_grow(buf, buf->size + total + 1) < 0)\n+\t\treturn -1;\n+\n+\tfor (scan = string; *scan; ) {\n+\t\tcount = strcspn(scan, esc_chars);\n+\n+\t\tmemmove(buf->ptr + buf->size, scan, count);\n+\t\tscan += count;\n+\t\tbuf->size += count;\n+\n+\t\tfor (count = strspn(scan, esc_chars); count > 0; --count) {\n+\t\t\t/* copy escape sequence */\n+\t\t\tmemmove(buf->ptr + buf->size, esc_with, esc_len);\n+\t\t\tbuf->size += esc_len;\n+\t\t\t/* copy character to be escaped */\n+\t\t\tbuf->ptr[buf->size] = *scan;\n+\t\t\tbuf->size++;\n+\t\t\tscan++;\n+\t\t}\n+\t}\n+\n+\tbuf->ptr[buf->size] = '\\0';\n+\n+\treturn 0;\n+}\n+\n+void git_buf_text_unescape(git_buf *buf)\n+{\n+\tbuf->size = git__unescape(buf->ptr);\n+}\n+\n+int git_buf_text_common_prefix(git_buf *buf, const git_strarray *strings)\n+{\n+\tsize_t i;\n+\tconst char *str, *pfx;\n+\n+\tgit_buf_clear(buf);\n+\n+\tif (!strings || !strings->count)\n+\t\treturn 0;\n+\n+\t/* initialize common prefix to first string */\n+\tif (git_buf_sets(buf, strings->strings[0]) < 0)\n+\t\treturn -1;\n+\n+\t/* go through the rest of the strings, truncating to shared prefix */\n+\tfor (i = 1; i < strings->count; ++i) {\n+\n+\t\tfor (str = strings->strings[i], pfx = buf->ptr;\n+\t\t\t *str && *str == *pfx; str++, pfx++)\n+\t\t\t/* scanning */;\n+\n+\t\tgit_buf_truncate(buf, pfx - buf->ptr);\n+\n+\t\tif (!buf->size)\n+\t\t\tbreak;\n+\t}\n+\n+\treturn 0;\n+}\n+\n+bool git_buf_text_is_binary(const git_buf *buf)\n+{\n+\tconst char *scan = buf->ptr, *end = buf->ptr + buf->size;\n+\tint printable = 0, nonprintable = 0;\n+\n+\twhile (scan < end) {\n+\t\tunsigned char c = *scan++;\n+\n+\t\tif (c > 0x1F && c < 0x7F)\n+\t\t\tprintable++;\n+\t\telse if (c == '\\0')\n+\t\t\treturn true;\n+\t\telse if (!git__isspace(c))\n+\t\t\tnonprintable++;\n+\t}\n+\n+\treturn ((printable >> 7) < nonprintable);\n+}\n+\n+int git_buf_text_detect_bom(git_bom_t *bom, const git_buf *buf, size_t offset)\n+{\n+\tconst char *ptr;\n+\tsize_t len;\n+\n+\t/* need at least 2 bytes after offset to look for any BOM */\n+\tif (buf->size < offset + 2)\n+\t\treturn 0;\n+\n+\tptr = buf->ptr + offset;\n+\tlen = buf->size - offset;\n+\n+\tswitch (*ptr++) {\n+\tcase 0:\n+\t\tif (len >= 4 && ptr[0] == 0 && ptr[1] == '\\xFE' && ptr[2] == '\\xFF') {\n+\t\t\t*bom = GIT_BOM_UTF32_BE;\n+\t\t\treturn 4;\n+\t\t}\n+\t\tbreak;\n+\tcase '\\xEF':\n+\t\tif (len >= 3 && ptr[0] == '\\xBB' && ptr[1] == '\\xBF') {\n+\t\t\t*bom = GIT_BOM_UTF8;\n+\t\t\treturn 3;\n+\t\t}\n+\t\tbreak;\n+\tcase '\\xFE':\n+\t\tif (*ptr == '\\xFF') {\n+\t\t\t*bom = GIT_BOM_UTF16_BE;\n+\t\t\treturn 2;\n+\t\t}\n+\t\tbreak;\n+\tcase '\\xFF':\n+\t\tif (*ptr != '\\xFE')\n+\t\t\tbreak;\n+\t\tif (len >= 4 && ptr[1] == 0 && ptr[2] == 0) {\n+\t\t\t*bom = GIT_BOM_UTF32_LE;\n+\t\t\treturn 4;\n+\t\t} else {\n+\t\t\t*bom = GIT_BOM_UTF16_LE;\n+\t\t\treturn 2;\n+\t\t}\n+\t\tbreak;\n+\tdefault:\n+\t\tbreak;\n+\t}\n+\n+\treturn 0;\n+}\n+\n+bool git_buf_text_gather_stats(\n+\tgit_buf_text_stats *stats, const git_buf *buf, bool skip_bom)\n+{\n+\tconst char *scan = buf->ptr, *end = buf->ptr + buf->size;\n+\tint skip;\n+\n+\tmemset(stats, 0, sizeof(*stats));\n+\n+\t/* BOM detection */\n+\tskip = git_buf_text_detect_bom(&stats->bom, buf, 0);\n+\tif (skip_bom)\n+\t\tscan += skip;\n+\n+\t/* Ignore EOF character */\n+\tif (buf->size > 0 && end[-1] == '\\032')\n+\t\tend--;\n+\n+\t/* Counting loop */\n+\twhile (scan < end) {\n+\t\tunsigned char c = *scan++;\n+\n+\t\tif ((c > 0x1F && c < 0x7F) || c > 0x9f)\n+\t\t\tstats->printable++;\n+\t\telse switch (c) {\n+\t\t\tcase '\\0':\n+\t\t\t\tstats->nul++;\n+\t\t\t\tstats->nonprintable++;\n+\t\t\t\tbreak;\n+\t\t\tcase '\\n':\n+\t\t\t\tstats->lf++;\n+\t\t\t\tbreak;\n+\t\t\tcase '\\r':\n+\t\t\t\tstats->cr++;\n+\t\t\t\tif (scan < end && *scan == '\\n')\n+\t\t\t\t\tstats->crlf++;\n+\t\t\t\tbreak;\n+\t\t\tcase '\\t': case '\\f': case '\\v': case '\\b': case 0x1b: /*ESC*/\n+\t\t\t\tstats->printable++;\n+\t\t\t\tbreak;\n+\t\t\tdefault:\n+\t\t\t\tstats->nonprintable++;\n+\t\t\t\tbreak;\n+\t\t\t}\n+\t}\n+\n+\treturn (stats->nul > 0 ||\n+\t\t((stats->printable >> 7) < stats->nonprintable));\n+}"
+    },
+    {
+      "sha": "c22499bfe2cd404c13185a3978b385f4e4ff5a82",
+      "filename": "src/buf_text.h",
+      "status": "added",
+      "additions": 100,
+      "deletions": 0,
+      "changes": 100,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuf_text.h",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuf_text.h",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fbuf_text.h?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -0,0 +1,100 @@\n+/*\n+ * Copyright (C) 2009-2012 the libgit2 contributors\n+ *\n+ * This file is part of libgit2, distributed under the GNU GPL v2 with\n+ * a Linking Exception. For full terms see the included COPYING file.\n+ */\n+#ifndef INCLUDE_buf_text_h__\n+#define INCLUDE_buf_text_h__\n+\n+#include \"buffer.h\"\n+\n+typedef enum {\n+\tGIT_BOM_NONE = 0,\n+\tGIT_BOM_UTF8 = 1,\n+\tGIT_BOM_UTF16_LE = 2,\n+\tGIT_BOM_UTF16_BE = 3,\n+\tGIT_BOM_UTF32_LE = 4,\n+\tGIT_BOM_UTF32_BE = 5\n+} git_bom_t;\n+\n+typedef struct {\n+\tgit_bom_t bom; /* BOM found at head of text */\n+\tunsigned int nul, cr, lf, crlf; /* NUL, CR, LF and CRLF counts */\n+\tunsigned int printable, nonprintable; /* These are just approximations! */\n+} git_buf_text_stats;\n+\n+/**\n+ * Append string to buffer, prefixing each character from `esc_chars` with\n+ * `esc_with` string.\n+ *\n+ * @param buf Buffer to append data to\n+ * @param string String to escape and append\n+ * @param esc_chars Characters to be escaped\n+ * @param esc_with String to insert in from of each found character\n+ * @return 0 on success, <0 on failure (probably allocation problem)\n+ */\n+extern int git_buf_text_puts_escaped(\n+\tgit_buf *buf,\n+\tconst char *string,\n+\tconst char *esc_chars,\n+\tconst char *esc_with);\n+\n+/**\n+ * Append string escaping characters that are regex special\n+ */\n+GIT_INLINE(int) git_buf_text_puts_escape_regex(git_buf *buf, const char *string)\n+{\n+\treturn git_buf_text_puts_escaped(buf, string, \"^.[]$()|*+?{}\\\\\", \"\\\\\");\n+}\n+\n+/**\n+ * Unescape all characters in a buffer in place\n+ *\n+ * I.e. remove backslashes\n+ */\n+extern void git_buf_text_unescape(git_buf *buf);\n+\n+/**\n+ * Fill buffer with the common prefix of a array of strings\n+ *\n+ * Buffer will be set to empty if there is no common prefix\n+ */\n+extern int git_buf_text_common_prefix(git_buf *buf, const git_strarray *strs);\n+\n+/**\n+ * Check quickly if buffer looks like it contains binary data\n+ *\n+ * @param buf Buffer to check\n+ * @return true if buffer looks like non-text data\n+ */\n+extern bool git_buf_text_is_binary(const git_buf *buf);\n+\n+/**\n+ * Check if a buffer begins with a UTF BOM\n+ *\n+ * @param bom Set to the type of BOM detected or GIT_BOM_NONE\n+ * @param buf Buffer in which to check the first bytes for a BOM\n+ * @param offset Offset into buffer to look for BOM\n+ * @return Number of bytes of BOM data (or 0 if no BOM found)\n+ */\n+extern int git_buf_text_detect_bom(\n+\tgit_bom_t *bom, const git_buf *buf, size_t offset);\n+\n+/**\n+ * Gather stats for a piece of text\n+ *\n+ * Fill the `stats` structure with counts of unreadable characters, carriage\n+ * returns, etc, so it can be used in heuristics.  This automatically skips\n+ * a trailing EOF (\\032 character).  Also it will look for a BOM at the\n+ * start of the text and can be told to skip that as well.\n+ *\n+ * @param stats Structure to be filled in\n+ * @param buf Text to process\n+ * @param skip_bom Exclude leading BOM from stats if true\n+ * @return Does the buffer heuristically look like binary data\n+ */\n+extern bool git_buf_text_gather_stats(\n+\tgit_buf_text_stats *stats, const git_buf *buf, bool skip_bom);\n+\n+#endif"
+    },
+    {
+      "sha": "0e2c005df8b4320f7aa36f7ea5a4ea723c1e5bca",
+      "filename": "src/buffer.c",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 108,
+      "changes": 114,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuffer.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuffer.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fbuffer.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -31,15 +31,7 @@ void git_buf_init(git_buf *buf, size_t initial_size)\n \t\tgit_buf_grow(buf, initial_size);\n }\n \n-int git_buf_grow(git_buf *buf, size_t target_size)\n-{\n-\tint error = git_buf_try_grow(buf, target_size);\n-\tif (error != 0)\n-\t\tbuf->ptr = git_buf__oom;\n-\treturn error;\n-}\n-\n-int git_buf_try_grow(git_buf *buf, size_t target_size)\n+int git_buf_try_grow(git_buf *buf, size_t target_size, bool mark_oom)\n {\n \tchar *new_ptr;\n \tsize_t new_size;\n@@ -67,8 +59,12 @@ int git_buf_try_grow(git_buf *buf, size_t target_size)\n \tnew_size = (new_size + 7) & ~7;\n \n \tnew_ptr = git__realloc(new_ptr, new_size);\n-\tif (!new_ptr)\n+\n+\tif (!new_ptr) {\n+\t\tif (mark_oom)\n+\t\t\tbuf->ptr = git_buf__oom;\n \t\treturn -1;\n+\t}\n \n \tbuf->asize = new_size;\n \tbuf->ptr   = new_ptr;\n@@ -141,51 +137,6 @@ int git_buf_puts(git_buf *buf, const char *string)\n \treturn git_buf_put(buf, string, strlen(string));\n }\n \n-int git_buf_puts_escaped(\n-\tgit_buf *buf, const char *string, const char *esc_chars, const char *esc_with)\n-{\n-\tconst char *scan;\n-\tsize_t total = 0, esc_len = strlen(esc_with), count;\n-\n-\tif (!string)\n-\t\treturn 0;\n-\n-\tfor (scan = string; *scan; ) {\n-\t\t/* count run of non-escaped characters */\n-\t\tcount = strcspn(scan, esc_chars);\n-\t\ttotal += count;\n-\t\tscan += count;\n-\t\t/* count run of escaped characters */\n-\t\tcount = strspn(scan, esc_chars);\n-\t\ttotal += count * (esc_len + 1);\n-\t\tscan += count;\n-\t}\n-\n-\tENSURE_SIZE(buf, buf->size + total + 1);\n-\n-\tfor (scan = string; *scan; ) {\n-\t\tcount = strcspn(scan, esc_chars);\n-\n-\t\tmemmove(buf->ptr + buf->size, scan, count);\n-\t\tscan += count;\n-\t\tbuf->size += count;\n-\n-\t\tfor (count = strspn(scan, esc_chars); count > 0; --count) {\n-\t\t\t/* copy escape sequence */\n-\t\t\tmemmove(buf->ptr + buf->size, esc_with, esc_len);\n-\t\t\tbuf->size += esc_len;\n-\t\t\t/* copy character to be escaped */\n-\t\t\tbuf->ptr[buf->size] = *scan;\n-\t\t\tbuf->size++;\n-\t\t\tscan++;\n-\t\t}\n-\t}\n-\n-\tbuf->ptr[buf->size] = '\\0';\n-\n-\treturn 0;\n-}\n-\n static const char b64str[64] =\n \t\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\n \n@@ -497,59 +448,6 @@ int git_buf_cmp(const git_buf *a, const git_buf *b)\n \t\t(a->size < b->size) ? -1 : (a->size > b->size) ? 1 : 0;\n }\n \n-int git_buf_common_prefix(git_buf *buf, const git_strarray *strings)\n-{\n-\tsize_t i;\n-\tconst char *str, *pfx;\n-\n-\tgit_buf_clear(buf);\n-\n-\tif (!strings || !strings->count)\n-\t\treturn 0;\n-\n-\t/* initialize common prefix to first string */\n-\tif (git_buf_sets(buf, strings->strings[0]) < 0)\n-\t\treturn -1;\n-\n-\t/* go through the rest of the strings, truncating to shared prefix */\n-\tfor (i = 1; i < strings->count; ++i) {\n-\n-\t\tfor (str = strings->strings[i], pfx = buf->ptr;\n-\t\t\t *str && *str == *pfx; str++, pfx++)\n-\t\t\t/* scanning */;\n-\n-\t\tgit_buf_truncate(buf, pfx - buf->ptr);\n-\n-\t\tif (!buf->size)\n-\t\t\tbreak;\n-\t}\n-\n-\treturn 0;\n-}\n-\n-bool git_buf_is_binary(const git_buf *buf)\n-{\n-\tsize_t i;\n-\tint printable = 0, nonprintable = 0;\n-\n-\tfor (i = 0; i < buf->size; i++) {\n-\t\tunsigned char c = buf->ptr[i];\n-\t\tif (c > 0x1F && c < 0x7F)\n-\t\t\tprintable++;\n-\t\telse if (c == '\\0')\n-\t\t\treturn true;\n-\t\telse if (!git__isspace(c))\n-\t\t\tnonprintable++;\n-\t}\n-\n-\treturn ((printable >> 7) < nonprintable);\n-}\n-\n-void git_buf_unescape(git_buf *buf)\n-{\n-\tbuf->size = git__unescape(buf->ptr);\n-}\n-\n int git_buf_splice(\n \tgit_buf *buf,\n \tsize_t where,"
+    },
+    {
+      "sha": "379216bfc9a8ebceab63d0af6a06ce2747a78fe9",
+      "filename": "src/buffer.h",
+      "status": "modified",
+      "additions": 20,
+      "deletions": 36,
+      "changes": 56,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuffer.h",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fbuffer.h",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fbuffer.h?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -27,30 +27,35 @@ extern char git_buf__oom[];\n  * For the cases where GIT_BUF_INIT cannot be used to do static\n  * initialization.\n  */\n-void git_buf_init(git_buf *buf, size_t initial_size);\n+extern void git_buf_init(git_buf *buf, size_t initial_size);\n \n /**\n- * Grow the buffer to hold at least `target_size` bytes.\n+ * Attempt to grow the buffer to hold at least `target_size` bytes.\n  *\n- * If the allocation fails, this will return an error and the buffer\n- * will be marked as invalid for future operations.  The existing\n- * contents of the buffer will be preserved however.\n- * @return 0 on success or -1 on failure\n+ * If the allocation fails, this will return an error.  If mark_oom is true,\n+ * this will mark the buffer as invalid for future operations; if false,\n+ * existing buffer content will be preserved, but calling code must handle\n+ * that buffer was not expanded.\n  */\n-int git_buf_grow(git_buf *buf, size_t target_size);\n+extern int git_buf_try_grow(git_buf *buf, size_t target_size, bool mark_oom);\n \n /**\n- * Attempt to grow the buffer to hold at least `target_size` bytes.\n+ * Grow the buffer to hold at least `target_size` bytes.\n  *\n- * This is just like `git_buf_grow` except that even if the allocation\n- * fails, the git_buf will still be left in a valid state.\n+ * If the allocation fails, this will return an error and the buffer will be\n+ * marked as invalid for future operations, invaliding contents.\n+ *\n+ * @return 0 on success or -1 on failure\n  */\n-int git_buf_try_grow(git_buf *buf, size_t target_size);\n+GIT_INLINE(int) git_buf_grow(git_buf *buf, size_t target_size)\n+{\n+\treturn git_buf_try_grow(buf, target_size, true);\n+}\n \n-void git_buf_free(git_buf *buf);\n-void git_buf_swap(git_buf *buf_a, git_buf *buf_b);\n-char *git_buf_detach(git_buf *buf);\n-void git_buf_attach(git_buf *buf, char *ptr, size_t asize);\n+extern void git_buf_free(git_buf *buf);\n+extern void git_buf_swap(git_buf *buf_a, git_buf *buf_b);\n+extern char *git_buf_detach(git_buf *buf);\n+extern void git_buf_attach(git_buf *buf, char *ptr, size_t asize);\n \n /**\n  * Test if there have been any reallocation failures with this git_buf.\n@@ -91,18 +96,6 @@ void git_buf_rtruncate_at_char(git_buf *path, char separator);\n int git_buf_join_n(git_buf *buf, char separator, int nbuf, ...);\n int git_buf_join(git_buf *buf, char separator, const char *str_a, const char *str_b);\n \n-/**\n- * Copy string into buf prefixing every character that is contained in the\n- * esc_chars string with the esc_with string.\n- */\n-int git_buf_puts_escaped(\n-\tgit_buf *buf, const char *string, const char *esc_chars, const char *esc_with);\n-\n-GIT_INLINE(int) git_buf_puts_escape_regex(git_buf *buf, const char *string)\n-{\n-\treturn git_buf_puts_escaped(buf, string, \"^.[]$()|*+?{}\\\\\", \"\\\\\");\n-}\n-\n /**\n  * Join two strings as paths, inserting a slash between as needed.\n  * @return 0 on success, -1 on failure\n@@ -146,15 +139,6 @@ void git_buf_rtrim(git_buf *buf);\n \n int git_buf_cmp(const git_buf *a, const git_buf *b);\n \n-/* Fill buf with the common prefix of a array of strings */\n-int git_buf_common_prefix(git_buf *buf, const git_strarray *strings);\n-\n-/* Check if buffer looks like it contains binary data */\n-bool git_buf_is_binary(const git_buf *buf);\n-\n-/* Unescape all characters in a buffer */\n-void git_buf_unescape(git_buf *buf);\n-\n /* Write data as base64 encoded in buffer */\n int git_buf_put_base64(git_buf *buf, const char *data, size_t len);\n "
+    },
+    {
+      "sha": "6347f7df7f5fee4bdb16eaa073de17feeec30ddb",
+      "filename": "src/config.c",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1,
+      "changes": 3,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fconfig.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fconfig.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fconfig.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -10,6 +10,7 @@\n #include \"config.h\"\n #include \"git2/config.h\"\n #include \"vector.h\"\n+#include \"buf_text.h\"\n #if GIT_WIN32\n # include <windows.h>\n #endif\n@@ -803,7 +804,7 @@ int git_config_rename_section(\n \tint error = -1;\n \tstruct rename_data data;\n \n-\tgit_buf_puts_escape_regex(&pattern,  old_section_name);\n+\tgit_buf_text_puts_escape_regex(&pattern,  old_section_name);\n \tgit_buf_puts(&pattern, \"\\\\..+\");\n \tif (git_buf_oom(&pattern))\n \t\tgoto cleanup;"
+    },
+    {
+      "sha": "354a91986368b1d06e929cc0f762384ae0b427e3",
+      "filename": "src/config_file.c",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 9,
+      "changes": 16,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fconfig_file.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fconfig_file.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fconfig_file.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -10,6 +10,7 @@\n #include \"fileops.h\"\n #include \"filebuf.h\"\n #include \"buffer.h\"\n+#include \"buf_text.h\"\n #include \"git2/config.h\"\n #include \"git2/types.h\"\n #include \"strmap.h\"\n@@ -854,17 +855,14 @@ static int parse_section_header(diskfile_backend *cfg, char **section_out)\n \n static int skip_bom(diskfile_backend *cfg)\n {\n-\tstatic const char utf8_bom[] = { '\\xef', '\\xbb', '\\xbf' };\n+\tgit_bom_t bom;\n+\tint bom_offset = git_buf_text_detect_bom(&bom,\n+\t\t&cfg->reader.buffer, cfg->reader.read_ptr - cfg->reader.buffer.ptr);\n \n-\tif (cfg->reader.buffer.size < sizeof(utf8_bom))\n-\t\treturn 0;\n-\n-\tif (memcmp(cfg->reader.read_ptr, utf8_bom, sizeof(utf8_bom)) == 0)\n-\t\tcfg->reader.read_ptr += sizeof(utf8_bom);\n+\tif (bom == GIT_BOM_UTF8)\n+\t\tcfg->reader.read_ptr += bom_offset;\n \n-\t/* TODO: the reference implementation does pretty stupid\n-\t\tstuff with the BoM\n-\t*/\n+\t/* TODO: reference implementation is pretty stupid with BoM */\n \n \treturn 0;\n }"
+    },
+    {
+      "sha": "80204ebf035ca6e21225cf8dcdfc18a613d91692",
+      "filename": "src/crlf.c",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 8,
+      "changes": 13,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fcrlf.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fcrlf.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fcrlf.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -148,8 +148,11 @@ static int crlf_apply_to_odb(git_filter *self, git_buf *dest, const git_buf *sou\n \tif (filter->attrs.crlf_action == GIT_CRLF_AUTO ||\n \t\tfilter->attrs.crlf_action == GIT_CRLF_GUESS) {\n \n-\t\tgit_text_stats stats;\n-\t\tgit_text_gather_stats(&stats, source);\n+\t\tgit_buf_text_stats stats;\n+\n+\t\t/* Check heuristics for binary vs text... */\n+\t\tif (git_buf_text_gather_stats(&stats, source, false))\n+\t\t\treturn -1;\n \n \t\t/*\n \t\t * We're currently not going to even try to convert stuff\n@@ -159,12 +162,6 @@ static int crlf_apply_to_odb(git_filter *self, git_buf *dest, const git_buf *sou\n \t\tif (stats.cr != stats.crlf)\n \t\t\treturn -1;\n \n-\t\t/*\n-\t\t * And add some heuristics for binary vs text, of course...\n-\t\t */\n-\t\tif (git_text_is_binary(&stats))\n-\t\t\treturn -1;\n-\n #if 0\n \t\tif (crlf_action == CRLF_GUESS) {\n \t\t\t/*"
+    },
+    {
+      "sha": "e137fd0f201b165d8d5ec9e6a19ec635083b8bc7",
+      "filename": "src/diff_output.c",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fdiff_output.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fdiff_output.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fdiff_output.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -142,7 +142,7 @@ static int diff_delta_is_binary_by_content(\n \t\tsearch.ptr  = map->data;\n \t\tsearch.size = min(map->len, 4000);\n \n-\t\tif (git_buf_is_binary(&search))\n+\t\tif (git_buf_text_is_binary(&search))\n \t\t\tfile->flags |= GIT_DIFF_FILE_BINARY;\n \t\telse\n \t\t\tfile->flags |= GIT_DIFF_FILE_NOT_BINARY;"
+    },
+    {
+      "sha": "6d27c0c46d00b24c755412b4710da9d3fbdac31d",
+      "filename": "src/filter.c",
+      "status": "modified",
+      "additions": 0,
+      "deletions": 69,
+      "changes": 69,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Ffilter.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Ffilter.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Ffilter.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -13,75 +13,6 @@\n #include \"git2/config.h\"\n #include \"blob.h\"\n \n-/* Tweaked from Core Git. I wonder what we could use this for... */\n-void git_text_gather_stats(git_text_stats *stats, const git_buf *text)\n-{\n-\tsize_t i;\n-\n-\tmemset(stats, 0, sizeof(*stats));\n-\n-\tfor (i = 0; i < git_buf_len(text); i++) {\n-\t\tunsigned char c = text->ptr[i];\n-\n-\t\tif (c == '\\r') {\n-\t\t\tstats->cr++;\n-\n-\t\t\tif (i + 1 < git_buf_len(text) && text->ptr[i + 1] == '\\n')\n-\t\t\t\tstats->crlf++;\n-\t\t}\n-\n-\t\telse if (c == '\\n')\n-\t\t\tstats->lf++;\n-\n-\t\telse if (c == 127)\n-\t\t\t/* DEL */\n-\t\t\tstats->nonprintable++;\n-\n-\t\telse if (c <= 0x1F || (c >= 0x80 && c <= 0x9F)) {\n-\t\t\tswitch (c) {\n-\t\t\t\t/* BS, HT, ESC and FF */\n-\t\t\tcase '\\b': case '\\t': case '\\033': case '\\014':\n-\t\t\t\tstats->printable++;\n-\t\t\t\tbreak;\n-\t\t\tcase 0:\n-\t\t\t\tstats->nul++;\n-\t\t\t\t/* fall through */\n-\t\t\tdefault:\n-\t\t\t\tstats->nonprintable++;\n-\t\t\t}\n-\t\t}\n-\n-\t\telse\n-\t\t\tstats->printable++;\n-\t}\n-\n-\t/* If file ends with EOF then don't count this EOF as non-printable. */\n-\tif (git_buf_len(text) >= 1 && text->ptr[text->size - 1] == '\\032')\n-\t\tstats->nonprintable--;\n-}\n-\n-/*\n- * Fresh from Core Git\n- */\n-int git_text_is_binary(git_text_stats *stats)\n-{\n-\tif (stats->nul)\n-\t\treturn 1;\n-\n-\tif ((stats->printable >> 7) < stats->nonprintable)\n-\t\treturn 1;\n-\t/*\n-\t * Other heuristics? Average line length might be relevant,\n-\t * as might LF vs CR vs CRLF counts..\n-\t *\n-\t * NOTE! It might be normal to have a low ratio of CRLF to LF\n-\t * (somebody starts with a LF-only file and edits it with an editor\n-\t * that adds CRLF only to lines that are added..). But do  we\n-\t * want to support CR-only? Probably not.\n-\t */\n-\treturn 0;\n-}\n-\n int git_filters_load(git_vector *filters, git_repository *repo, const char *path, int mode)\n {\n \tint error;"
+    },
+    {
+      "sha": "2b5051c69cc2e44841b2e555d070fe898af7638a",
+      "filename": "src/filter.h",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 28,
+      "changes": 29,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Ffilter.h",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Ffilter.h",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Ffilter.h?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -9,6 +9,7 @@\n \n #include \"common.h\"\n #include \"buffer.h\"\n+#include \"buf_text.h\"\n #include \"git2/odb.h\"\n #include \"git2/repository.h\"\n \n@@ -31,14 +32,6 @@ typedef enum {\n \tGIT_CRLF_AUTO,\n } git_crlf_t;\n \n-typedef struct {\n-\t/* NUL, CR, LF and CRLF counts */\n-\tunsigned int nul, cr, lf, crlf;\n-\n-\t/* These are just approximations! */\n-\tunsigned int printable, nonprintable;\n-} git_text_stats;\n-\n /*\n  * FILTER API\n  */\n@@ -99,24 +92,4 @@ extern int git_filter_add__crlf_to_odb(git_vector *filters, git_repository *repo\n /* Add CRLF, from ODB to worktree */\n extern int git_filter_add__crlf_to_workdir(git_vector *filters, git_repository *repo, const char *path);\n \n-\n-/*\n- * PLAINTEXT API\n- */\n-\n-/*\n- * Gather stats for a piece of text\n- *\n- * Fill the `stats` structure with information on the number of\n- * unreadable characters, carriage returns, etc, so it can be\n- * used in heuristics.\n- */\n-extern void git_text_gather_stats(git_text_stats *stats, const git_buf *text);\n-\n-/*\n- * Process `git_text_stats` data generated by `git_text_stat` to see\n- * if it qualifies as a binary file\n- */\n-extern int git_text_is_binary(git_text_stats *stats);\n-\n #endif"
+    },
+    {
+      "sha": "87eded3c4dc4d40cfeb51d79aafdee7892fbe661",
+      "filename": "src/path.c",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fpath.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fpath.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fpath.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -511,7 +511,7 @@ static bool _check_dir_contents(\n \tsize_t sub_size = strlen(sub);\n \n \t/* leave base valid even if we could not make space for subdir */\n-\tif (git_buf_try_grow(dir, dir_size + sub_size + 2) < 0)\n+\tif (git_buf_try_grow(dir, dir_size + sub_size + 2, false) < 0)\n \t\treturn false;\n \n \t/* save excursion */"
+    },
+    {
+      "sha": "993b4466718d03b2a0cc40a1eccd5b5f868382fe",
+      "filename": "src/pathspec.c",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 2,
+      "changes": 5,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fpathspec.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fpathspec.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fpathspec.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -6,6 +6,7 @@\n  */\n \n #include \"pathspec.h\"\n+#include \"buf_text.h\"\n #include \"attr_file.h\"\n \n /* what is the common non-wildcard prefix for all items in the pathspec */\n@@ -15,7 +16,7 @@ char *git_pathspec_prefix(const git_strarray *pathspec)\n \tconst char *scan;\n \n \tif (!pathspec || !pathspec->count ||\n-\t\tgit_buf_common_prefix(&prefix, pathspec) < 0)\n+\t\tgit_buf_text_common_prefix(&prefix, pathspec) < 0)\n \t\treturn NULL;\n \n \t/* diff prefix will only be leading non-wildcards */\n@@ -31,7 +32,7 @@ char *git_pathspec_prefix(const git_strarray *pathspec)\n \t\treturn NULL;\n \t}\n \n-\tgit_buf_unescape(&prefix);\n+\tgit_buf_text_unescape(&prefix);\n \n \treturn git_buf_detach(&prefix);\n }"
+    },
+    {
+      "sha": "c117255d4e78a9b6a278c7704e7691f9e111bb2a",
+      "filename": "src/submodule.c",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1,
+      "changes": 3,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fsubmodule.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/src%2Fsubmodule.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Fsubmodule.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -12,6 +12,7 @@\n #include \"git2/index.h\"\n #include \"git2/submodule.h\"\n #include \"buffer.h\"\n+#include \"buf_text.h\"\n #include \"vector.h\"\n #include \"posix.h\"\n #include \"config_file.h\"\n@@ -782,7 +783,7 @@ int git_submodule_reload(git_submodule *submodule)\n \t\tgit_buf path = GIT_BUF_INIT;\n \n \t\tgit_buf_sets(&path, \"submodule\\\\.\");\n-\t\tgit_buf_puts_escape_regex(&path, submodule->name);\n+\t\tgit_buf_text_puts_escape_regex(&path, submodule->name);\n \t\tgit_buf_puts(&path, \".*\");\n \n \t\tif (git_buf_oom(&path))"
+    },
+    {
+      "sha": "40fc4c571878c13acbc1b37b466656199336974d",
+      "filename": "tests-clar/core/buffer.c",
+      "status": "modified",
+      "additions": 13,
+      "deletions": 12,
+      "changes": 25,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/tests-clar%2Fcore%2Fbuffer.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/tests-clar%2Fcore%2Fbuffer.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/tests-clar%2Fcore%2Fbuffer.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -1,5 +1,6 @@\n #include \"clar_libgit2.h\"\n #include \"buffer.h\"\n+#include \"buf_text.h\"\n \n #define TESTSTR \"Have you seen that? Have you seeeen that??\"\n const char *test_string = TESTSTR;\n@@ -576,37 +577,37 @@ void test_core_buffer__11(void)\n \n \tt.strings = t1;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"\");\n \n \tt.strings = t2;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"some\");\n \n \tt.strings = t3;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"\");\n \n \tt.strings = t4;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"happ\");\n \n \tt.strings = t5;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"happ\");\n \n \tt.strings = t6;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"\");\n \n \tt.strings = t7;\n \tt.count = 3;\n-\tcl_git_pass(git_buf_common_prefix(&a, &t));\n+\tcl_git_pass(git_buf_text_common_prefix(&a, &t));\n \tcl_assert_equal_s(a.ptr, \"\");\n \n \tgit_buf_free(&a);\n@@ -641,19 +642,19 @@ void test_core_buffer__puts_escaped(void)\n \tgit_buf a = GIT_BUF_INIT;\n \n \tgit_buf_clear(&a);\n-\tcl_git_pass(git_buf_puts_escaped(&a, \"this is a test\", \"\", \"\"));\n+\tcl_git_pass(git_buf_text_puts_escaped(&a, \"this is a test\", \"\", \"\"));\n \tcl_assert_equal_s(\"this is a test\", a.ptr);\n \n \tgit_buf_clear(&a);\n-\tcl_git_pass(git_buf_puts_escaped(&a, \"this is a test\", \"t\", \"\\\\\"));\n+\tcl_git_pass(git_buf_text_puts_escaped(&a, \"this is a test\", \"t\", \"\\\\\"));\n \tcl_assert_equal_s(\"\\\\this is a \\\\tes\\\\t\", a.ptr);\n \n \tgit_buf_clear(&a);\n-\tcl_git_pass(git_buf_puts_escaped(&a, \"this is a test\", \"i \", \"__\"));\n+\tcl_git_pass(git_buf_text_puts_escaped(&a, \"this is a test\", \"i \", \"__\"));\n \tcl_assert_equal_s(\"th__is__ __is__ a__ test\", a.ptr);\n \n \tgit_buf_clear(&a);\n-\tcl_git_pass(git_buf_puts_escape_regex(&a, \"^match\\\\s*[A-Z]+.*\"));\n+\tcl_git_pass(git_buf_text_puts_escape_regex(&a, \"^match\\\\s*[A-Z]+.*\"));\n \tcl_assert_equal_s(\"\\\\^match\\\\\\\\s\\\\*\\\\[A-Z\\\\]\\\\+\\\\.\\\\*\", a.ptr);\n \n \tgit_buf_free(&a);\n@@ -663,7 +664,7 @@ static void assert_unescape(char *expected, char *to_unescape) {\n \tgit_buf buf = GIT_BUF_INIT;\n \n \tcl_git_pass(git_buf_sets(&buf, to_unescape));\n-\tgit_buf_unescape(&buf);\n+\tgit_buf_text_unescape(&buf);\n \tcl_assert_equal_s(expected, buf.ptr);\n \tcl_assert_equal_sz(strlen(expected), buf.size);\n "
+    },
+    {
+      "sha": "b9bbfff0c965e977e7bf9c6d5f34dbd2b0224cab",
+      "filename": "tests-clar/object/blob/filter.c",
+      "status": "modified",
+      "additions": 19,
+      "deletions": 13,
+      "changes": 32,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/tests-clar%2Fobject%2Fblob%2Ffilter.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32/tests-clar%2Fobject%2Fblob%2Ffilter.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/tests-clar%2Fobject%2Fblob%2Ffilter.c?ref=7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "patch": "@@ -4,32 +4,38 @@\n #include \"filter.h\"\n \n static git_repository *g_repo = NULL;\n-#define NUM_TEST_OBJECTS 6\n+#define NUM_TEST_OBJECTS 8\n static git_oid g_oids[NUM_TEST_OBJECTS];\n static const char *g_raw[NUM_TEST_OBJECTS] = {\n \t\"\",\n \t\"foo\\nbar\\n\",\n \t\"foo\\rbar\\r\",\n \t\"foo\\r\\nbar\\r\\n\",\n \t\"foo\\nbar\\rboth\\r\\nreversed\\n\\ragain\\nproblems\\r\",\n-\t\"123\\n\\000\\001\\002\\003\\004abc\\255\\254\\253\\r\\n\"\n+\t\"123\\n\\000\\001\\002\\003\\004abc\\255\\254\\253\\r\\n\",\n+\t\"\\xEF\\xBB\\xBFThis is UTF-8\\n\",\n+\t\"\\xFE\\xFF\\x00T\\x00h\\x00i\\x00s\\x00!\"\n };\n-static git_off_t g_len[NUM_TEST_OBJECTS] = { -1, -1, -1, -1, -1, 17 };\n-static git_text_stats g_stats[NUM_TEST_OBJECTS] = {\n-\t{ 0, 0, 0, 0, 0, 0 },\n-\t{ 0, 0, 2, 0, 6, 0 },\n-\t{ 0, 2, 0, 0, 6, 0 },\n-\t{ 0, 2, 2, 2, 6, 0 },\n-\t{ 0, 4, 4, 1, 31, 0 },\n-\t{ 1, 1, 2, 1, 9, 5 }\n+static git_off_t g_len[NUM_TEST_OBJECTS] = { -1, -1, -1, -1, -1, 17, -1, 12 };\n+static git_buf_text_stats g_stats[NUM_TEST_OBJECTS] = {\n+\t{ 0, 0, 0, 0, 0, 0, 0 },\n+\t{ 0, 0, 0, 2, 0, 6, 0 },\n+\t{ 0, 0, 2, 0, 0, 6, 0 },\n+\t{ 0, 0, 2, 2, 2, 6, 0 },\n+\t{ 0, 0, 4, 4, 1, 31, 0 },\n+\t{ 0, 1, 1, 2, 1, 9, 5 },\n+\t{ GIT_BOM_UTF8, 0, 0, 1, 0, 16, 0 },\n+\t{ GIT_BOM_UTF16_BE, 5, 0, 0, 0, 7, 5 },\n };\n static git_buf g_crlf_filtered[NUM_TEST_OBJECTS] = {\n \t{ \"\", 0, 0 },\n \t{ \"foo\\nbar\\n\", 0, 8 },\n \t{ \"foo\\rbar\\r\", 0, 8 },\n \t{ \"foo\\nbar\\n\", 0, 8 },\n \t{ \"foo\\nbar\\rboth\\nreversed\\n\\ragain\\nproblems\\r\", 0, 38 },\n-\t{ \"123\\n\\000\\001\\002\\003\\004abc\\255\\254\\253\\n\", 0, 16 }\n+\t{ \"123\\n\\000\\001\\002\\003\\004abc\\255\\254\\253\\n\", 0, 16 },\n+\t{ \"\\xEF\\xBB\\xBFThis is UTF-8\\n\", 0, 17 },\n+\t{ \"\\xFE\\xFF\\x00T\\x00h\\x00i\\x00s\\x00!\", 0, 12 }\n };\n \n void test_object_blob_filter__initialize(void)\n@@ -76,12 +82,12 @@ void test_object_blob_filter__stats(void)\n \tint i;\n \tgit_blob *blob;\n \tgit_buf buf = GIT_BUF_INIT;\n-\tgit_text_stats stats;\n+\tgit_buf_text_stats stats;\n \n \tfor (i = 0; i < NUM_TEST_OBJECTS; i++) {\n \t\tcl_git_pass(git_blob_lookup(&blob, g_repo, &g_oids[i]));\n \t\tcl_git_pass(git_blob__getbuf(&buf, blob));\n-\t\tgit_text_gather_stats(&stats, &buf);\n+\t\tgit_buf_text_gather_stats(&stats, &buf, false);\n \t\tcl_assert(memcmp(&g_stats[i], &stats, sizeof(stats)) == 0);\n \t\tgit_blob_free(blob);\n \t}"
+    }
+  ]
+}

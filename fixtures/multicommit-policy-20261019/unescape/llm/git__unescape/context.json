@@ -1,0 +1,97 @@
+{
+  "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "target": "git_buf_text_unescape",
+  "function": {
+    "function": "git__unescape",
+    "file": "src/util.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/util.c",
+    "first_line": 483,
+    "last_line": 499,
+    "code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+    "calls": [],
+    "control_nodes": [
+      "ForStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt"
+    ],
+    "direct_store_kinds": [
+      "UnaryOperator",
+      "UnaryOperator"
+    ],
+    "sha256": "32a356cd1076f4cb8e2b035e41158463acaa21dd80da42eb391dcab0a45cb476",
+    "ast_seconds": 0.1108360630000007
+  },
+  "caller": {
+    "function": "git_buf_text_unescape",
+    "file": "src/buf_text.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/buf_text.c",
+    "first_line": 58,
+    "last_line": 61,
+    "code": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+    "calls": [
+      "git__unescape"
+    ],
+    "control_nodes": [],
+    "direct_store_kinds": [
+      "MemberExpr"
+    ],
+    "sha256": "2bb4ff7670de94fde86389bfdc71b462930731d77e3453655374abc5d0ed34e1",
+    "ast_seconds": 0.09226222499999892
+  },
+  "supporting_implementations": [
+    {
+      "function": "git__unescape",
+      "file": "src/util.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/util.c",
+      "first_line": 483,
+      "last_line": 499,
+      "code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+      "calls": [],
+      "control_nodes": [
+        "ForStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt"
+      ],
+      "direct_store_kinds": [
+        "UnaryOperator",
+        "UnaryOperator"
+      ],
+      "sha256": "32a356cd1076f4cb8e2b035e41158463acaa21dd80da42eb391dcab0a45cb476",
+      "ast_seconds": 0.1108360630000007
+    },
+    {
+      "function": "git_buf_text_unescape",
+      "file": "src/buf_text.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/unescape/source/src/buf_text.c",
+      "first_line": 58,
+      "last_line": 61,
+      "code": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+      "calls": [
+        "git__unescape"
+      ],
+      "control_nodes": [],
+      "direct_store_kinds": [
+        "MemberExpr"
+      ],
+      "sha256": "2bb4ff7670de94fde86389bfdc71b462930731d77e3453655374abc5d0ed34e1",
+      "ast_seconds": 0.09226222499999892
+    }
+  ],
+  "domain": {
+    "raw_bytes": 12,
+    "encoding": "each raw byte 0..2 maps to a,b,backslash",
+    "string_length": 12,
+    "nul_index": 12,
+    "object_bytes": 21,
+    "observations": [
+      "return_length",
+      "all 21 mutable input bytes"
+    ],
+    "nonaliasing": true
+  },
+  "input_builder": "\n#define RAW_N 12\nstatic void make_value(const unsigned char *raw, char *value) {\n    const char alphabet[] = {97,98,92,0};\n    unsigned i;\n    for (i = 0; i < 12; ++i) value[i] = alphabet[raw[i]];\n    value[12] = 0;\n}\n",
+  "selected_reason": "leaf escalated by measured cost/path pressure",
+  "analysis_mode": "offline fixed driver, not runtime ExecutionState"
+}

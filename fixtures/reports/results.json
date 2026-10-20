@@ -1,0 +1,436 @@
+[
+  {
+    "case": {
+      "id": "int64",
+      "sha": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+      "target": "git_config_parse_int64",
+      "file": "src/libgit2/config.c",
+      "kind": "integer",
+      "dependencies": [
+        "git__strntol64"
+      ]
+    },
+    "domain": {
+      "raw_bytes": 21,
+      "selector_lengths": [
+        1,
+        10,
+        16,
+        19
+      ],
+      "suffixes": [
+        "K",
+        "M",
+        "G"
+      ],
+      "first_digit": "1..9",
+      "remaining_digits": "0..9",
+      "base": 0,
+      "object_bytes": 21,
+      "observations": [
+        "return_status",
+        "output integer",
+        "end pointer for parser"
+      ],
+      "nonaliasing": true,
+      "excluded_effects": [
+        "diagnostic_thread_local_state"
+      ]
+    },
+    "adopted": [
+      "git__strntol64"
+    ],
+    "budget_seconds": 300,
+    "method_overhead_seconds": 51.26763325797869,
+    "llm_seconds": 10.057513099978678,
+    "budget_accounting": "sum all fresh LLM request durations, complete AST/probe preparation wall stage including probe compiles, validation/summary probe wall stage, policy compile; common full builds and frozen driver setup excluded in both groups",
+    "baseline": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=290s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/baseline-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/real.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 8.36285460100001,
+        "log": "int64/baseline-klee.log",
+        "counts": {
+          "completed paths": 18,
+          "partially completed paths": 0,
+          "generated tests": 18
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/baseline-klee",
+        "timeout": false,
+        "tests": 18
+      },
+      "coverage": {
+        "changed_lines_hit": 6,
+        "changed_lines_total": 6,
+        "changed_lines_executable": [
+          1434,
+          1435,
+          1440,
+          1441,
+          1446,
+          1447
+        ],
+        "changed_lines_covered": [
+          1434,
+          1435,
+          1440,
+          1441,
+          1446,
+          1447
+        ],
+        "target_lines_hit": 26,
+        "target_lines_total": 30,
+        "target_branch_sides_hit": 22,
+        "target_branch_sides_total": 30,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.031957848000018885,
+        "unique_inputs": 18,
+        "ktests": 18,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 8.394812449000028
+    },
+    "policy": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=239s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/policy-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/policy.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 5.881747998999998,
+        "log": "int64/policy-klee.log",
+        "counts": {
+          "completed paths": 18,
+          "partially completed paths": 0,
+          "generated tests": 18
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/policy-klee",
+        "timeout": false,
+        "tests": 18
+      },
+      "coverage": {
+        "changed_lines_hit": 6,
+        "changed_lines_total": 6,
+        "changed_lines_executable": [
+          1434,
+          1435,
+          1440,
+          1441,
+          1446,
+          1447
+        ],
+        "changed_lines_covered": [
+          1434,
+          1435,
+          1440,
+          1441,
+          1446,
+          1447
+        ],
+        "target_lines_hit": 26,
+        "target_lines_total": 30,
+        "target_branch_sides_hit": 22,
+        "target_branch_sides_total": 30,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.05609583399996154,
+        "unique_inputs": 18,
+        "ktests": 18,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 57.20547709097865
+    },
+    "replay_compile_common_seconds": 27.11286432499999,
+    "repeat_count": 1
+  },
+  {
+    "case": {
+      "id": "boolean",
+      "sha": "6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+      "target": "git_config_parse_bool",
+      "file": "src/libgit2/config.c",
+      "kind": "boolean",
+      "dependencies": [
+        "git__parse_bool",
+        "git_config_parse_int32"
+      ]
+    },
+    "domain": {
+      "raw_bytes": 21,
+      "selector_lengths": [
+        1,
+        10,
+        16,
+        19
+      ],
+      "suffixes": [],
+      "first_digit": "0..9 only for one digit; otherwise 1..9",
+      "remaining_digits": "0..9",
+      "base": 0,
+      "object_bytes": 21,
+      "observations": [
+        "return_status",
+        "output integer",
+        "end pointer for parser"
+      ],
+      "nonaliasing": true,
+      "excluded_effects": [
+        "diagnostic_thread_local_state"
+      ]
+    },
+    "adopted": [
+      "git__parse_bool"
+    ],
+    "budget_seconds": 300,
+    "method_overhead_seconds": 44.412844537991454,
+    "llm_seconds": 8.717166499991436,
+    "budget_accounting": "sum all fresh LLM request durations, complete AST/probe preparation wall stage including probe compiles, validation/summary probe wall stage, policy compile; common full builds and frozen driver setup excluded in both groups",
+    "baseline": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=290s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/baseline-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/real.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 9.671199819000037,
+        "log": "boolean/baseline-klee.log",
+        "counts": {
+          "completed paths": 8,
+          "partially completed paths": 0,
+          "generated tests": 8
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/baseline-klee",
+        "timeout": false,
+        "tests": 8
+      },
+      "coverage": {
+        "changed_lines_hit": 1,
+        "changed_lines_total": 1,
+        "changed_lines_executable": [
+          1446
+        ],
+        "changed_lines_covered": [
+          1446
+        ],
+        "target_lines_hit": 10,
+        "target_lines_total": 11,
+        "target_branch_sides_hit": 4,
+        "target_branch_sides_total": 6,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.03459429399998726,
+        "unique_inputs": 8,
+        "ktests": 8,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 9.705794113000024
+    },
+    "policy": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=245s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/policy-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/policy.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 3.9591650259999938,
+        "log": "boolean/policy-klee.log",
+        "counts": {
+          "completed paths": 8,
+          "partially completed paths": 0,
+          "generated tests": 8
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/policy-klee",
+        "timeout": false,
+        "tests": 8
+      },
+      "coverage": {
+        "changed_lines_hit": 1,
+        "changed_lines_total": 1,
+        "changed_lines_executable": [
+          1446
+        ],
+        "changed_lines_covered": [
+          1446
+        ],
+        "target_lines_hit": 10,
+        "target_lines_total": 11,
+        "target_branch_sides_hit": 4,
+        "target_branch_sides_total": 6,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.030926409000016974,
+        "unique_inputs": 8,
+        "ktests": 8,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 48.402935972991465
+    },
+    "replay_compile_common_seconds": 24.67435454500003,
+    "repeat_count": 1
+  },
+  {
+    "case": {
+      "id": "unescape",
+      "sha": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+      "target": "git_buf_text_unescape",
+      "file": "src/buf_text.c",
+      "kind": "unescape",
+      "dependencies": [
+        "git__unescape"
+      ]
+    },
+    "domain": {
+      "raw_bytes": 12,
+      "encoding": "each raw byte 0..2 maps to a,b,backslash",
+      "string_length": 12,
+      "nul_index": 12,
+      "object_bytes": 21,
+      "observations": [
+        "return_length",
+        "all 21 mutable input bytes"
+      ],
+      "nonaliasing": true
+    },
+    "adopted": [],
+    "budget_seconds": 300,
+    "method_overhead_seconds": 11.595515574974485,
+    "llm_seconds": 7.278150699974503,
+    "budget_accounting": "sum all fresh LLM request durations, complete AST/probe preparation wall stage including probe compiles, validation/summary probe wall stage, policy compile; common full builds and frozen driver setup excluded in both groups",
+    "baseline": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=290s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/baseline-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/real.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 1.366977769000016,
+        "log": "unescape/baseline-klee.log",
+        "counts": {
+          "completed paths": 377,
+          "partially completed paths": 0,
+          "generated tests": 377
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/baseline-klee",
+        "timeout": false,
+        "tests": 377
+      },
+      "coverage": {
+        "changed_lines_hit": 3,
+        "changed_lines_total": 3,
+        "changed_lines_executable": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_hit": 3,
+        "target_lines_total": 3,
+        "target_branch_sides_hit": 0,
+        "target_branch_sides_total": 0,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.018111685000008038,
+        "unique_inputs": 377,
+        "ktests": 377,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 1.385089454000024
+    },
+    "policy": {
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=278s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/policy-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/policy.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 1.3508013160000019,
+        "log": "unescape/policy-klee.log",
+        "counts": {
+          "completed paths": 377,
+          "partially completed paths": 0,
+          "generated tests": 377
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/policy-klee",
+        "timeout": false,
+        "tests": 377
+      },
+      "coverage": {
+        "changed_lines_hit": 3,
+        "changed_lines_total": 3,
+        "changed_lines_executable": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_hit": 3,
+        "target_lines_total": 3,
+        "target_branch_sides_hit": 0,
+        "target_branch_sides_total": 0,
+        "native_replay_exit_code": 0,
+        "native_replay_seconds": 0.018460194999988744,
+        "unique_inputs": 377,
+        "ktests": 377,
+        "all_dependencies_real": true,
+        "whole_commit_coverage": false
+      },
+      "total_charged_seconds": 12.964777085974475
+    },
+    "replay_compile_common_seconds": 0.8593229190000216,
+    "repeat_count": 1
+  }
+]

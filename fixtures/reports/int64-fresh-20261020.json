@@ -1,0 +1,129 @@
+{
+  "status": "passed",
+  "commit": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "model_mode": "fresh",
+  "fresh_model_requests": 2,
+  "historical_model_receipts_reused": 0,
+  "source_and_model_hashes_match": true,
+  "target_unchanged": true,
+  "same_driver": true,
+  "fixed_candidate": "git__strntol64",
+  "measured_selection": true,
+  "adopted": true,
+  "validation": "checked=5057 sentinels=2 mismatches=0",
+  "baseline": {
+    "klee": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=uclibc",
+        "--max-memory=2048",
+        "--max-tests=512",
+        "--max-time=290s",
+        "--output-dir=/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/baseline-klee",
+        "/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/real.bc"
+      ],
+      "cwd": "/mnt/d/libgit2-klee-oda",
+      "exit_code": 0,
+      "seconds": 6.330183900999998,
+      "log": "int64/baseline-klee.log",
+      "counts": {
+        "completed paths": 18,
+        "partially completed paths": 0,
+        "generated tests": 18
+      },
+      "errors": [],
+      "directory": "/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/baseline-klee",
+      "timeout": false,
+      "tests": 18
+    },
+    "coverage": {
+      "changed_lines_hit": 6,
+      "changed_lines_total": 6,
+      "changed_lines_executable": [
+        1434,
+        1435,
+        1440,
+        1441,
+        1446,
+        1447
+      ],
+      "changed_lines_covered": [
+        1434,
+        1435,
+        1440,
+        1441,
+        1446,
+        1447
+      ],
+      "target_lines_hit": 26,
+      "target_lines_total": 30,
+      "target_branch_sides_hit": 22,
+      "target_branch_sides_total": 30,
+      "native_replay_exit_code": 0,
+      "native_replay_seconds": 0.033193090000011694,
+      "unique_inputs": 18,
+      "ktests": 18,
+      "all_dependencies_real": true,
+      "whole_commit_coverage": false
+    },
+    "total_charged_seconds": 6.36337699100001
+  },
+  "policy": {
+    "klee": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=uclibc",
+        "--max-memory=2048",
+        "--max-tests=512",
+        "--max-time=235s",
+        "--output-dir=/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/policy-klee",
+        "/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/policy.bc"
+      ],
+      "cwd": "/mnt/d/libgit2-klee-oda",
+      "exit_code": 0,
+      "seconds": 5.6896671919999875,
+      "log": "int64/policy-klee.log",
+      "counts": {
+        "completed paths": 18,
+        "partially completed paths": 0,
+        "generated tests": 18
+      },
+      "errors": [],
+      "directory": "/mnt/d/libgit2-klee-oda/evidence/int64-repro/verified-fresh-20261020/int64/policy-klee",
+      "timeout": false,
+      "tests": 18
+    },
+    "coverage": {
+      "changed_lines_hit": 6,
+      "changed_lines_total": 6,
+      "changed_lines_executable": [
+        1434,
+        1435,
+        1440,
+        1441,
+        1446,
+        1447
+      ],
+      "changed_lines_covered": [
+        1434,
+        1435,
+        1440,
+        1441,
+        1446,
+        1447
+      ],
+      "target_lines_hit": 26,
+      "target_lines_total": 30,
+      "target_branch_sides_hit": 22,
+      "target_branch_sides_total": 30,
+      "native_replay_exit_code": 0,
+      "native_replay_seconds": 0.031448385000004464,
+      "unique_inputs": 18,
+      "ktests": 18,
+      "all_dependencies_real": true,
+      "whole_commit_coverage": false
+    },
+    "total_charged_seconds": 60.25756604601041
+  },
+  "note": "A fixed-case reproduction; not a new automatic-selection evaluation. Cached requests cost zero in this run."
+}

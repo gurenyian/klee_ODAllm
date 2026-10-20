@@ -1,0 +1,163 @@
+{
+  "entries": [
+    {
+      "function": "git__strntol64",
+      "calls": [
+        "__ctype_b_loc",
+        "__builtin_mul_overflow",
+        "__builtin_add_overflow",
+        "git_error_set",
+        "git_error_set"
+      ],
+      "builtins": [
+        "__builtin_mul_overflow",
+        "__builtin_add_overflow"
+      ],
+      "nonleaf": true,
+      "treatment": "execute original implementation",
+      "source_hash": "3d8a7a49d44de2d66c315034d1a73c0cb4b11ad0fb4e74a5ab8653881bc0a23e"
+    },
+    {
+      "function": "git_config_parse_int64",
+      "calls": [
+        "git__strntol64",
+        "strlen",
+        "git_error_set"
+      ],
+      "builtins": [],
+      "nonleaf": true,
+      "treatment": "execute original implementation",
+      "source_hash": "49f352cedb3e140ef08978be4040b2aeeb606f0d935d0c91a4216b698d6abce3"
+    },
+    {
+      "function": "git_config_parse_int32",
+      "calls": [
+        "git_config_parse_int64",
+        "git_error_set"
+      ],
+      "builtins": [],
+      "nonleaf": true,
+      "treatment": "execute original implementation",
+      "source_hash": "3ab363c115ab3f1c6af409b36d2dfed29f86274bdb7032b6f9bd11bb9b4abd4a"
+    },
+    {
+      "function": "git__parse_bool",
+      "calls": [
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp"
+      ],
+      "builtins": [],
+      "nonleaf": true,
+      "treatment": "adopt LLM summary",
+      "source_hash": "6ee8d1bbde302d0ffece5444bac6014f6dae1e56ab08d233c83467bdd0e5aa2c"
+    },
+    {
+      "function": "git_config_parse_bool",
+      "calls": [
+        "git__parse_bool",
+        "git_error_set",
+        "git_config_parse_int32",
+        "git_error_set"
+      ],
+      "builtins": [],
+      "nonleaf": true,
+      "treatment": "protected target code, original body retained",
+      "source_hash": "3c17ad10ffe56d165918e3249a642fee05625d6f255481f1f8a7b37edd3b26c3"
+    }
+  ],
+  "selection_parent_checks": [
+    {
+      "function": "git__parse_bool",
+      "nonleaf": true,
+      "ordinary_calls": [
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp",
+        "strcasecmp"
+      ],
+      "protected_changed_body": false,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git__parse_bool-attempt2-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git__parse_bool.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 4.627085970000003,
+        "log": "boolean/probe-git__parse_bool-attempt2-klee.log",
+        "counts": {
+          "completed paths": 1,
+          "partially completed paths": 0,
+          "generated tests": 1
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git__parse_bool-attempt2-klee",
+        "timeout": false,
+        "tests": 1
+      },
+      "path_pressure": 1,
+      "expensive": true,
+      "request_llm": true,
+      "decision": "candidate",
+      "reason": "cost-limited nonleaf candidate",
+      "exact_body_present_in_parent": true
+    },
+    {
+      "function": "git_config_parse_int32",
+      "nonleaf": true,
+      "ordinary_calls": [
+        "git_config_parse_int64",
+        "git_error_set"
+      ],
+      "protected_changed_body": false,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git_config_parse_int32-attempt2-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git_config_parse_int32.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 3.817837540999996,
+        "log": "boolean/probe-git_config_parse_int32-attempt2-klee.log",
+        "counts": {
+          "completed paths": 8,
+          "partially completed paths": 0,
+          "generated tests": 8
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/boolean/probe-git_config_parse_int32-attempt2-klee",
+        "timeout": false,
+        "tests": 8
+      },
+      "path_pressure": 8,
+      "expensive": false,
+      "request_llm": false,
+      "decision": "retain_real",
+      "reason": "cheap or unsupported probe",
+      "exact_body_present_in_parent": true
+    }
+  ],
+  "runtime_models": {
+    "strlen": "KLEE-uclibc",
+    "strcasecmp": "KLEE-uclibc when retained",
+    "overflow_macros": "real compiler overflow intrinsics",
+    "git_error_set": "historical common diagnostic No-op in both KLEE groups; real in native replay"
+  },
+  "inventory_scope": "frozen target function slice, not repository-wide automatic slicing"
+}

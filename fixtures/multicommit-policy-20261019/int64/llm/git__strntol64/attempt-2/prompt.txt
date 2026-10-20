@@ -1,0 +1,267 @@
+Generate a C dependency summary for a KLEE test-generation experiment.
+Return STRICT JSON, exactly these keys: function, preconditions, summary_code,
+preserved_behaviors, unmodeled_effects, unknowns, reasoning.
+function must equal the requested function. preconditions must copy the supplied
+domain JSON without weakening or narrowing. summary_code must define ONLY the
+requested function with the exact source signature, no includes or directives.
+Derive its observable input/output relationship from the supplied real code and
+call context. Preserve status, output parameters, pointer offsets and mutable
+buffer bytes. Do not implement the tested caller or its commit changes.
+No fresh symbolic values, klee APIs, assume/assert, nondeterministic values,
+allocation, I/O, calling the original function, or introducing helper functions.
+Existing integer types and constants from the headers are available.
+The frozen caller domain is intentional and identical for every compared method.
+Use it to simplify unreachable cases. Prefer bounded loops and bitwise/select
+expressions over data-dependent branches if equivalent; preserve precise effects
+including the remaining bytes after a string terminator. Never just return a
+constant unless it follows from this implementation under ALL supplied inputs.
+Diagnostic TLS/text state is excluded; no other unknown effects may be dropped.
+If context is insufficient, list unknowns rather than inventing semantics.
+This is test generation for real coverage, not satisfying a target correctness
+oracle. No target expected outputs are supplied.
+CONTEXT:
+{
+  "commit": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "target": "git_config_parse_int64",
+  "function": {
+    "function": "git__strntol64",
+    "file": "src/util/util.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/int64/source/src/util/util.c",
+    "first_line": 34,
+    "last_line": 136,
+    "code": "int git__strntol64(int64_t *result, const char *nptr, size_t nptr_len, const char **endptr, int base)\n{\n\tconst char *p;\n\tint64_t n, nn, v;\n\tint c, ovfl, neg, ndig;\n\n\tp = nptr;\n\tneg = 0;\n\tn = 0;\n\tndig = 0;\n\tovfl = 0;\n\n\t/*\n\t * White space\n\t */\n\twhile (nptr_len && git__isspace(*p))\n\t\tp++, nptr_len--;\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\t/*\n\t * Sign\n\t */\n\tif (*p == '-' || *p == '+') {\n\t\tif (*p == '-')\n\t\t\tneg = 1;\n\t\tp++;\n\t\tnptr_len--;\n\t}\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\t/*\n\t * Automatically detect the base if none was given to us.\n\t * Right now, we assume that a number starting with '0x'\n\t * is hexadecimal and a number starting with '0' is\n\t * octal.\n\t */\n\tif (base == 0) {\n\t\tif (*p != '0')\n\t\t\tbase = 10;\n\t\telse if (nptr_len > 2 && (p[1] == 'x' || p[1] == 'X'))\n\t\t\tbase = 16;\n\t\telse\n\t\t\tbase = 8;\n\t}\n\n\tif (base < 0 || 36 < base)\n\t\tgoto Return;\n\n\t/*\n\t * Skip prefix of '0x'-prefixed hexadecimal numbers. There is no\n\t * need to do the same for '0'-prefixed octal numbers as a\n\t * leading '0' does not have any impact. Also, if we skip a\n\t * leading '0' in such a string, then we may end up with no\n\t * digits left and produce an error later on which isn't one.\n\t */\n\tif (base == 16 && nptr_len > 2 && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {\n\t\tp += 2;\n\t\tnptr_len -= 2;\n\t}\n\n\t/*\n\t * Non-empty sequence of digits\n\t */\n\tfor (; nptr_len > 0; p++,ndig++,nptr_len--) {\n\t\tc = *p;\n\t\tv = base;\n\t\tif ('0'<=c && c<='9')\n\t\t\tv = c - '0';\n\t\telse if ('a'<=c && c<='z')\n\t\t\tv = c - 'a' + 10;\n\t\telse if ('A'<=c && c<='Z')\n\t\t\tv = c - 'A' + 10;\n\t\tif (v >= base)\n\t\t\tbreak;\n\t\tv = neg ? -v : v;\n\t\tif (git__multiply_int64_overflow(&nn, n, base) || git__add_int64_overflow(&n, nn, v)) {\n\t\t\tovfl = 1;\n\t\t\t/* Keep on iterating until the end of this number */\n\t\t\tcontinue;\n\t\t}\n\t}\n\nReturn:\n\tif (ndig == 0) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: not a number\");\n\t\treturn -1;\n\t}\n\n\tif (endptr)\n\t\t*endptr = p;\n\n\tif (ovfl) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: overflow error\");\n\t\treturn -1;\n\t}\n\n\t*result = n;\n\treturn 0;\n}",
+    "calls": [
+      "__ctype_b_loc",
+      "__builtin_mul_overflow",
+      "__builtin_add_overflow",
+      "git_error_set",
+      "git_error_set"
+    ],
+    "control_nodes": [
+      "WhileStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "ForStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt"
+    ],
+    "direct_store_kinds": [
+      "UnaryOperator",
+      "UnaryOperator"
+    ],
+    "sha256": "3d8a7a49d44de2d66c315034d1a73c0cb4b11ad0fb4e74a5ab8653881bc0a23e",
+    "ast_seconds": 0.3140956729999971
+  },
+  "caller": {
+    "function": "git_config_parse_int64",
+    "file": "src/libgit2/config.c",
+    "absolute_file": "/home/codexklee/libgit2-policy-20261019/int64/source/src/libgit2/config.c",
+    "first_line": 1423,
+    "last_line": 1467,
+    "code": "int git_config_parse_int64(int64_t *out, const char *value)\n{\n\tconst char *num_end;\n\tint64_t num;\n\n\tif (!value || git__strntol64(&num, value, strlen(value), &num_end, 0) < 0)\n\t\tgoto fail_parse;\n\n\tswitch (*num_end) {\n\tcase 'g':\n\tcase 'G':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\t\t/* fallthrough */\n\n\tcase 'm':\n\tcase 'M':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\t\t/* fallthrough */\n\n\tcase 'k':\n\tcase 'K':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\n\t\t/* check that that there are no more characters after the\n\t\t * given modifier suffix */\n\t\tif (num_end[1] != '\\0')\n\t\t\treturn -1;\n\n\t\t/* fallthrough */\n\n\tcase '\\0':\n\t\t*out = num;\n\t\treturn 0;\n\n\tdefault:\n\t\tgoto fail_parse;\n\t}\n\nfail_parse:\n\tgit_error_set(GIT_ERROR_CONFIG, \"failed to parse '%s' as an integer\", value ? value : \"(null)\");\n\treturn -1;\n}",
+    "calls": [
+      "git__strntol64",
+      "strlen",
+      "__builtin_mul_overflow",
+      "__builtin_mul_overflow",
+      "__builtin_mul_overflow",
+      "git_error_set"
+    ],
+    "control_nodes": [
+      "IfStmt",
+      "SwitchStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt",
+      "IfStmt"
+    ],
+    "direct_store_kinds": [
+      "UnaryOperator"
+    ],
+    "sha256": "61666f3a289d17004636f37e585e2329cacdc2362d936a6e7806f1a1c7fb819b",
+    "ast_seconds": 0.18242258299999747
+  },
+  "supporting_implementations": [
+    {
+      "function": "git__strntol64",
+      "file": "src/util/util.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/int64/source/src/util/util.c",
+      "first_line": 34,
+      "last_line": 136,
+      "code": "int git__strntol64(int64_t *result, const char *nptr, size_t nptr_len, const char **endptr, int base)\n{\n\tconst char *p;\n\tint64_t n, nn, v;\n\tint c, ovfl, neg, ndig;\n\n\tp = nptr;\n\tneg = 0;\n\tn = 0;\n\tndig = 0;\n\tovfl = 0;\n\n\t/*\n\t * White space\n\t */\n\twhile (nptr_len && git__isspace(*p))\n\t\tp++, nptr_len--;\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\t/*\n\t * Sign\n\t */\n\tif (*p == '-' || *p == '+') {\n\t\tif (*p == '-')\n\t\t\tneg = 1;\n\t\tp++;\n\t\tnptr_len--;\n\t}\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\t/*\n\t * Automatically detect the base if none was given to us.\n\t * Right now, we assume that a number starting with '0x'\n\t * is hexadecimal and a number starting with '0' is\n\t * octal.\n\t */\n\tif (base == 0) {\n\t\tif (*p != '0')\n\t\t\tbase = 10;\n\t\telse if (nptr_len > 2 && (p[1] == 'x' || p[1] == 'X'))\n\t\t\tbase = 16;\n\t\telse\n\t\t\tbase = 8;\n\t}\n\n\tif (base < 0 || 36 < base)\n\t\tgoto Return;\n\n\t/*\n\t * Skip prefix of '0x'-prefixed hexadecimal numbers. There is no\n\t * need to do the same for '0'-prefixed octal numbers as a\n\t * leading '0' does not have any impact. Also, if we skip a\n\t * leading '0' in such a string, then we may end up with no\n\t * digits left and produce an error later on which isn't one.\n\t */\n\tif (base == 16 && nptr_len > 2 && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {\n\t\tp += 2;\n\t\tnptr_len -= 2;\n\t}\n\n\t/*\n\t * Non-empty sequence of digits\n\t */\n\tfor (; nptr_len > 0; p++,ndig++,nptr_len--) {\n\t\tc = *p;\n\t\tv = base;\n\t\tif ('0'<=c && c<='9')\n\t\t\tv = c - '0';\n\t\telse if ('a'<=c && c<='z')\n\t\t\tv = c - 'a' + 10;\n\t\telse if ('A'<=c && c<='Z')\n\t\t\tv = c - 'A' + 10;\n\t\tif (v >= base)\n\t\t\tbreak;\n\t\tv = neg ? -v : v;\n\t\tif (git__multiply_int64_overflow(&nn, n, base) || git__add_int64_overflow(&n, nn, v)) {\n\t\t\tovfl = 1;\n\t\t\t/* Keep on iterating until the end of this number */\n\t\t\tcontinue;\n\t\t}\n\t}\n\nReturn:\n\tif (ndig == 0) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: not a number\");\n\t\treturn -1;\n\t}\n\n\tif (endptr)\n\t\t*endptr = p;\n\n\tif (ovfl) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: overflow error\");\n\t\treturn -1;\n\t}\n\n\t*result = n;\n\treturn 0;\n}",
+      "calls": [
+        "__ctype_b_loc",
+        "__builtin_mul_overflow",
+        "__builtin_add_overflow",
+        "git_error_set",
+        "git_error_set"
+      ],
+      "control_nodes": [
+        "WhileStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "ForStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt"
+      ],
+      "direct_store_kinds": [
+        "UnaryOperator",
+        "UnaryOperator"
+      ],
+      "sha256": "3d8a7a49d44de2d66c315034d1a73c0cb4b11ad0fb4e74a5ab8653881bc0a23e",
+      "ast_seconds": 0.3140956729999971
+    },
+    {
+      "function": "git_config_parse_int64",
+      "file": "src/libgit2/config.c",
+      "absolute_file": "/home/codexklee/libgit2-policy-20261019/int64/source/src/libgit2/config.c",
+      "first_line": 1423,
+      "last_line": 1467,
+      "code": "int git_config_parse_int64(int64_t *out, const char *value)\n{\n\tconst char *num_end;\n\tint64_t num;\n\n\tif (!value || git__strntol64(&num, value, strlen(value), &num_end, 0) < 0)\n\t\tgoto fail_parse;\n\n\tswitch (*num_end) {\n\tcase 'g':\n\tcase 'G':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\t\t/* fallthrough */\n\n\tcase 'm':\n\tcase 'M':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\t\t/* fallthrough */\n\n\tcase 'k':\n\tcase 'K':\n\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n\t\t\tgoto fail_parse;\n\n\t\t/* check that that there are no more characters after the\n\t\t * given modifier suffix */\n\t\tif (num_end[1] != '\\0')\n\t\t\treturn -1;\n\n\t\t/* fallthrough */\n\n\tcase '\\0':\n\t\t*out = num;\n\t\treturn 0;\n\n\tdefault:\n\t\tgoto fail_parse;\n\t}\n\nfail_parse:\n\tgit_error_set(GIT_ERROR_CONFIG, \"failed to parse '%s' as an integer\", value ? value : \"(null)\");\n\treturn -1;\n}",
+      "calls": [
+        "git__strntol64",
+        "strlen",
+        "__builtin_mul_overflow",
+        "__builtin_mul_overflow",
+        "__builtin_mul_overflow",
+        "git_error_set"
+      ],
+      "control_nodes": [
+        "IfStmt",
+        "SwitchStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt",
+        "IfStmt"
+      ],
+      "direct_store_kinds": [
+        "UnaryOperator"
+      ],
+      "sha256": "61666f3a289d17004636f37e585e2329cacdc2362d936a6e7806f1a1c7fb819b",
+      "ast_seconds": 0.18242258299999747
+    }
+  ],
+  "domain": {
+    "raw_bytes": 21,
+    "selector_lengths": [
+      1,
+      10,
+      16,
+      19
+    ],
+    "suffixes": [
+      "K",
+      "M",
+      "G"
+    ],
+    "first_digit": "1..9",
+    "remaining_digits": "0..9",
+    "base": 0,
+    "object_bytes": 21,
+    "observations": [
+      "return_status",
+      "output integer",
+      "end pointer for parser"
+    ],
+    "nonaliasing": true,
+    "excluded_effects": [
+      "diagnostic_thread_local_state"
+    ]
+  },
+  "input_builder": "\n#define RAW_N 21\nstatic void make_value(const unsigned char *raw, char *value) {\n    unsigned n = 1 + 9*(raw[0]==1) + 15*(raw[0]==2) + 18*(raw[0]==3);\n    unsigned i;\n    const char suffixes[] = \"KMG\";\n    unsigned char suffix = suffixes[raw[1]];\n    for (i = 0; i < 19; ++i)\n        value[i] = (char)(raw[i+2]*(i<n) + suffix*(i==n));\n    value[19] = (char)(suffix*(n==19));\n    value[20] = 0;\n}\n",
+  "selected_reason": "cost-limited nonleaf candidate",
+  "analysis_mode": "offline fixed driver, not runtime ExecutionState"
+}
+VALIDATION FEEDBACK FOR A NEW CANDIDATE:
+The first candidate retained the generic implementation and did not actually
+reduce its control flow. It is NOT adopted. Specialize to the precise supplied
+domain instead of copying original source. Eliminate unreachable whitespace,
+sign, arbitrary-base, locale and literal-string cases. No ordinary function
+calls are allowed in this refined summary. Integer bounds are standard C99
+INT64_MAX/UINT64_MAX; all input bytes are ASCII in the supplied domains.
+For a fixed-length mutable buffer use a bounded scan and branchless state/index
+updates where possible, preserving bytes beyond the new terminator exactly.
+Use the existing source to derive failure writes and end-pointer behavior, not
+an imagined contract. The numeric caller has a nonempty decimal digit run of
+one of the supplied lengths; unescape has exactly 12 non-NUL input characters.
+You may provide a constant result only if the supplied domain proves it.
+Do not narrow the preconditions. unknowns must be empty only when every needed
+behavior is derived; omit the extra type=json_object field from the JSON.
+PREVIOUS CANDIDATE:
+{
+  "type": "json_object",
+  "function": "git__strntol64",
+  "preconditions": {
+    "raw_bytes": 21,
+    "selector_lengths": [
+      1,
+      10,
+      16,
+      19
+    ],
+    "suffixes": [
+      "K",
+      "M",
+      "G"
+    ],
+    "first_digit": "1..9",
+    "remaining_digits": "0..9",
+    "base": 0,
+    "object_bytes": 21,
+    "observations": [
+      "return_status",
+      "output integer",
+      "end pointer for parser"
+    ],
+    "nonaliasing": true,
+    "excluded_effects": [
+      "diagnostic_thread_local_state"
+    ]
+  },
+  "summary_code": "int git__strntol64(int64_t *result, const char *nptr, size_t nptr_len, const char **endptr, int base)\n{\n\tconst char *p;\n\tint64_t n, nn, v;\n\tint c, ovfl, neg, ndig;\n\n\tp = nptr;\n\tneg = 0;\n\tn = 0;\n\tndig = 0;\n\tovfl = 0;\n\n\twhile (nptr_len && git__isspace(*p))\n\t\tp++, nptr_len--;\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\tif (*p == '-' || *p == '+') {\n\t\tif (*p == '-')\n\t\t\tneg = 1;\n\t\tp++;\n\t\tnptr_len--;\n\t}\n\n\tif (!nptr_len)\n\t\tgoto Return;\n\n\tif (base == 0) {\n\t\tif (*p != '0')\n\t\t\tbase = 10;\n\t\telse if (nptr_len > 2 && (p[1] == 'x' || p[1] == 'X'))\n\t\t\tbase = 16;\n\t\telse\n\t\t\tbase = 8;\n\t}\n\n\tif (base < 0 || 36 < base)\n\t\tgoto Return;\n\n\tif (base == 16 && nptr_len > 2 && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {\n\t\tp += 2;\n\t\tnptr_len -= 2;\n\t}\n\n\tfor (; nptr_len > 0; p++,ndig++,nptr_len--) {\n\t\tc = *p;\n\t\tv = base;\n\t\tif ('0'<=c && c<='9')\n\t\t\tv = c - '0';\n\t\telse if ('a'<=c && c<='z')\n\t\t\tv = c - 'a' + 10;\n\t\telse if ('A'<=c && c<='Z')\n\t\t\tv = c - 'A' + 10;\n\t\tif (v >= base)\n\t\t\tbreak;\n\t\tv = neg ? -v : v;\n\t\tif (git__multiply_int64_overflow(&nn, n, base) || git__add_int64_overflow(&n, nn, v)) {\n\t\t\tovfl = 1;\n\t\t\tcontinue;\n\t\t}\n\t}\n\nReturn:\n\tif (ndig == 0) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: not a number\");\n\t\treturn -1;\n\t}\n\n\tif (endptr)\n\t\t*endptr = p;\n\n\tif (ovfl) {\n\t\tgit_error_set(GIT_ERROR_INVALID, \"failed to convert string to long: overflow error\");\n\t\treturn -1;\n\t}\n\n\t*result = n;\n\treturn 0;\n}",
+  "preserved_behaviors": [
+    "Returns -1 without writing *result or *endptr when no digits are consumed (ndig==0), including empty/whitespace-only input, sign-only input, and invalid base (<0 or >36).",
+    "On success returns 0, writes the parsed int64 value to *result, and writes the pointer to the first non-digit character to *endptr when endptr is non-NULL.",
+    "On overflow returns -1, still writes *endptr (when non-NULL) to the first non-digit character, and does not write *result.",
+    "Leading whitespace is skipped per git__isspace; optional single '+'/'-' sign is consumed; '-' negates each digit value.",
+    "Base 0 auto-detection: non-'0' first char -> base 10; '0' followed by 'x'/'X' with nptr_len>2 -> base 16; otherwise base 8.",
+    "For base 16 with nptr_len>2 and '0x'/'0X' prefix, the two prefix characters are skipped before digit scanning.",
+    "Digit scanning stops at the first character whose value is >= base; scanning is bounded by nptr_len.",
+    "Overflow detection uses multiply/add overflow checks; once overflow occurs, iteration continues to the end of the digit run so endptr is positioned correctly.",
+    "Only *result and *endptr are mutated; input buffer is not modified."
+  ],
+  "unmodeled_effects": [
+    "git_error_set diagnostic thread-local error state (excluded by domain)."
+  ],
+  "unknowns": [
+    "Exact behavior of git__isspace for non-ASCII/negative char values is assumed to match the real ctype-based implementation.",
+    "git__multiply_int64_overflow and git__add_int64_overflow are assumed to be the standard builtin overflow checks with no side effects."
+  ],
+  "reasoning": "The supplied code is the full implementation of git__strntol64. Under the frozen caller domain, base is always 0, input is a non-empty digit string of length 1, 10, 16, or 19 with first digit 1..9 and remaining digits 0..9, optionally followed by a single K/M/G suffix and a NUL terminator. Thus whitespace skipping, sign handling, and hex/octal prefix paths are unreachable; base resolves to 10. The digit loop consumes the leading digit run, stops at the suffix character (value >= 10), and sets endptr to the suffix position. Values with up to 19 digits may overflow int64; overflow is detected via the multiply/add checks and reported as -1 with endptr still set. The summary reproduces the original control flow exactly, preserving status, *result, and *endptr semantics, and only excludes the diagnostic TLS state as permitted."
+}

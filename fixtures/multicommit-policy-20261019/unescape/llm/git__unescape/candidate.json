@@ -1,0 +1,28 @@
+{
+  "type": "json_object",
+  "function": "git__unescape",
+  "preconditions": {
+    "raw_bytes": 12,
+    "encoding": "each raw byte 0..2 maps to a,b,backslash",
+    "string_length": 12,
+    "nul_index": 12,
+    "object_bytes": 21,
+    "observations": [
+      "return_length",
+      "all 21 mutable input bytes"
+    ],
+    "nonaliasing": true
+  },
+  "summary_code": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++;\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (size_t)(pos - str);\n}",
+  "preserved_behaviors": [
+    "Returns the number of bytes in the unescaped string (pos - str).",
+    "Copies each non-escaped byte to its compacted position; a backslash followed by a non-NUL byte is dropped and the following byte is copied.",
+    "A trailing backslash at the end of the string (followed by NUL) is treated as a literal backslash and copied.",
+    "When compaction occurs, writes a NUL terminator at the new end position; bytes after that terminator in the buffer are left unchanged.",
+    "When no compaction occurs (no backslash-escapes present), the buffer is unchanged and the return value equals the original string length.",
+    "All 21 mutable input bytes are preserved except for the compacted prefix and the single NUL terminator written at the new end."
+  ],
+  "unmodeled_effects": [],
+  "unknowns": [],
+  "reasoning": "The domain fixes a 12-byte string of characters from {a,b,backslash} followed by NUL at index 12, in a 21-byte non-aliasing buffer. The loop scans from str; on a backslash with a non-NUL successor it skips the backslash and copies the successor; otherwise it copies the current byte. pos advances once per output byte, scan advances once per input byte (twice on an escape). Since the string is NUL-terminated at index 12, the loop terminates there. If any escape occurred, pos < scan at termination and a NUL is written at pos; otherwise pos == scan and no write occurs. The return value is pos - str, the unescaped length. Bytes beyond the written terminator (up to index 20) are untouched. No other side effects exist, so the summary reproduces the exact input/output relationship for all domain inputs."
+}

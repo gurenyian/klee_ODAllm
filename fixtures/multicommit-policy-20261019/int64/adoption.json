@@ -1,0 +1,42 @@
+{
+  "decisions": [
+    {
+      "function": "git__strntol64",
+      "adopted": true,
+      "candidate": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/llm/git__strntol64/attempt-2/candidate.json",
+      "llm_code_sha256": "f865e0f0bbe2c62549d0cd2b14547df5b5afaa3e24fbfe09e980ffd48b2f4256",
+      "schema_ok": true,
+      "validation": "checked=5057 sentinels=2 mismatches=0",
+      "validation_seconds": 0.031071264000001264,
+      "validation_compile_seconds": 27.235502902,
+      "probe_compile_seconds": 0.14067154800000026,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/summary-probe-git__strntol64-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/summary-probe-git__strntol64.bc"
+        ],
+        "cwd": "/mnt/d/wine/wine-master",
+        "exit_code": 0,
+        "seconds": 5.837126266000002,
+        "log": "int64/summary-probe-git__strntol64-klee.log",
+        "counts": {
+          "completed paths": 6,
+          "partially completed paths": 0,
+          "generated tests": 6
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/int64/summary-probe-git__strntol64-klee",
+        "timeout": false,
+        "tests": 6
+      },
+      "real_probe_seconds": 6.668165983999998,
+      "reason": "passed bounded behavior checks and pilot cost rule"
+    }
+  ],
+  "validation_stage_wall_seconds": 33.344868293
+}

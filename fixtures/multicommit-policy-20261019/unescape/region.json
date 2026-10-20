@@ -1,0 +1,13 @@
+{
+  "file": "src/buf_text.c",
+  "target": "git_buf_text_unescape",
+  "first_line": 58,
+  "last_line": 61,
+  "changed_lines": [
+    58,
+    59,
+    60,
+    61
+  ],
+  "whole_commit_coverage": false
+}

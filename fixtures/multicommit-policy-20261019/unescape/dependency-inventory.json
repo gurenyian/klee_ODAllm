@@ -1,0 +1,67 @@
+{
+  "entries": [
+    {
+      "function": "git__unescape",
+      "calls": [],
+      "builtins": [],
+      "nonleaf": false,
+      "treatment": "execute original implementation",
+      "source_hash": "32a356cd1076f4cb8e2b035e41158463acaa21dd80da42eb391dcab0a45cb476"
+    },
+    {
+      "function": "git_buf_text_unescape",
+      "calls": [
+        "git__unescape"
+      ],
+      "builtins": [],
+      "nonleaf": true,
+      "treatment": "protected target code, original body retained",
+      "source_hash": "2bb4ff7670de94fde86389bfdc71b462930731d77e3453655374abc5d0ed34e1"
+    }
+  ],
+  "selection_parent_checks": [
+    {
+      "function": "git__unescape",
+      "nonleaf": false,
+      "ordinary_calls": [],
+      "protected_changed_body": false,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape.bc"
+        ],
+        "cwd": "/mnt/d/libgit2-klee-oda",
+        "exit_code": 0,
+        "seconds": 1.3137573940000067,
+        "log": "unescape/probe-git__unescape-klee.log",
+        "counts": {
+          "completed paths": 377,
+          "partially completed paths": 0,
+          "generated tests": 377
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/probe-git__unescape-klee",
+        "timeout": false,
+        "tests": 377
+      },
+      "path_pressure": 377,
+      "expensive": true,
+      "request_llm": true,
+      "decision": "candidate",
+      "reason": "leaf escalated by measured cost/path pressure",
+      "exact_body_present_in_parent": true
+    }
+  ],
+  "runtime_models": {
+    "strlen": "KLEE-uclibc",
+    "strcasecmp": "KLEE-uclibc when retained",
+    "overflow_macros": "real compiler overflow intrinsics",
+    "git_error_set": "historical common diagnostic No-op in both KLEE groups; real in native replay"
+  },
+  "inventory_scope": "frozen target function slice, not repository-wide automatic slicing"
+}

@@ -1,0 +1,42 @@
+{
+  "decisions": [
+    {
+      "function": "git__unescape",
+      "adopted": false,
+      "candidate": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/llm/git__unescape/attempt-2/candidate.json",
+      "llm_code_sha256": "c0c7c68fc960e3979196cf9986f1d82d5ba83b010a4af04969f3e0dd13a51152",
+      "schema_ok": true,
+      "validation": "checked=531441 sentinels=2 mismatches=0",
+      "validation_seconds": 0.07170045600000208,
+      "validation_compile_seconds": 0.7420092429999983,
+      "probe_compile_seconds": 0.1057813809999999,
+      "probe": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=uclibc",
+          "--max-memory=2048",
+          "--max-tests=512",
+          "--max-time=5s",
+          "--output-dir=/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/summary-probe-git__unescape-klee",
+          "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/summary-probe-git__unescape.bc"
+        ],
+        "cwd": "/mnt/d/wine/wine-master",
+        "exit_code": 0,
+        "seconds": 1.3643481780000002,
+        "log": "unescape/summary-probe-git__unescape-klee.log",
+        "counts": {
+          "completed paths": 377,
+          "partially completed paths": 0,
+          "generated tests": 377
+        },
+        "errors": [],
+        "directory": "/mnt/d/libgit2-klee-oda/evidence/multicommit-policy-20261019/unescape/summary-probe-git__unescape-klee",
+        "timeout": false,
+        "tests": 377
+      },
+      "real_probe_seconds": 1.3137573940000067,
+      "reason": "cost rule did not improve; retain real"
+    }
+  ],
+  "validation_stage_wall_seconds": 2.3604985979999995
+}

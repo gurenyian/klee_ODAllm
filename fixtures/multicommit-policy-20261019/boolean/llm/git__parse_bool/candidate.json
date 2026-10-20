@@ -1,0 +1,46 @@
+{
+  "type": "json_object",
+  "function": "git__parse_bool",
+  "preconditions": {
+    "raw_bytes": 21,
+    "selector_lengths": [
+      1,
+      10,
+      16,
+      19
+    ],
+    "suffixes": [],
+    "first_digit": "0..9 only for one digit; otherwise 1..9",
+    "remaining_digits": "0..9",
+    "base": 0,
+    "object_bytes": 21,
+    "observations": [
+      "return_status",
+      "output integer",
+      "end pointer for parser"
+    ],
+    "nonaliasing": true,
+    "excluded_effects": [
+      "diagnostic_thread_local_state"
+    ]
+  },
+  "summary_code": "int git__parse_bool(int *out, const char *value)\n{\n\tif (value == NULL) {\n\t\t*out = 1;\n\t\treturn 0;\n\t}\n\tif (!strcasecmp(value, \"true\") || !strcasecmp(value, \"yes\") || !strcasecmp(value, \"on\")) {\n\t\t*out = 1;\n\t\treturn 0;\n\t}\n\tif (!strcasecmp(value, \"false\") || !strcasecmp(value, \"no\") || !strcasecmp(value, \"off\") || value[0] == '\\0') {\n\t\t*out = 0;\n\t\treturn 0;\n\t}\n\treturn -1;\n}",
+  "preserved_behaviors": [
+    "NULL value yields *out=1 and return 0",
+    "case-insensitive match of \"true\",\"yes\",\"on\" yields *out=1 and return 0",
+    "case-insensitive match of \"false\",\"no\",\"off\" yields *out=0 and return 0",
+    "empty string (value[0]=='\\0') yields *out=0 and return 0",
+    "any other string returns -1 without writing *out",
+    "*out is written only on success paths (1 or 0)",
+    "value buffer is read-only; no bytes modified"
+  ],
+  "unmodeled_effects": [
+    "strcasecmp locale-dependent case folding is assumed to be ASCII case-insensitive comparison",
+    "diagnostic_thread_local_state excluded per domain"
+  ],
+  "unknowns": [
+    "exact strcasecmp behavior for non-ASCII bytes under the active locale",
+    "whether *out aliases value (domain states nonaliasing, so not modeled)"
+  ],
+  "reasoning": "The function is a pure decision over the input string: NULL or case-insensitive true/yes/on set *out=1 and return 0; case-insensitive false/no/off or empty string set *out=0 and return 0; otherwise return -1 with no store. The supplied domain restricts inputs to short numeric-like strings with optional K/M/G suffix, none of which match the boolean literals except possibly the empty string, but the summary preserves the full literal-matching semantics of the real implementation. No allocation, I/O, or helper functions are introduced; strcasecmp is treated as the standard case-insensitive comparison."
+}

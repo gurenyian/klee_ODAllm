@@ -1,0 +1,101 @@
+{
+  "sha": "6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+  "node_id": "C_kwDOAA3CHtoAKDZkNjNmNGI2M2FmNzJhYTQxZTQxYmUzZDdiM2FjYWY1YjA5M2ZkMzM",
+  "commit": {
+    "author": {
+      "name": "Orgad Shaneh",
+      "email": "orgad.shaneh@audiocodes.com",
+      "date": "2025-09-17T08:05:30Z"
+    },
+    "committer": {
+      "name": "Orgad Shaneh",
+      "email": "orgad.shaneh@audiocodes.com",
+      "date": "2025-12-09T10:09:20Z"
+    },
+    "message": "config: Fix potential null value passed to %s\n\nconfig.c:1448:59: warning: '%s' directive argument is null [-Wformat-overflow=]\n 1448 |         git_error_set(GIT_ERROR_CONFIG, \"failed to parse '%s' as a boolean value\", value);\n      |                                                           ^~",
+    "tree": {
+      "sha": "bd60bd0e89ce7a7968c069a451eac400deab4417",
+      "url": "https://api.github.com/repos/libgit2/libgit2/git/trees/bd60bd0e89ce7a7968c069a451eac400deab4417"
+    },
+    "url": "https://api.github.com/repos/libgit2/libgit2/git/commits/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/libgit2/libgit2/commits/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+  "html_url": "https://github.com/libgit2/libgit2/commit/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+  "comments_url": "https://api.github.com/repos/libgit2/libgit2/commits/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33/comments",
+  "author": {
+    "login": "orgads",
+    "id": 1246544,
+    "node_id": "MDQ6VXNlcjEyNDY1NDQ=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/1246544?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/orgads",
+    "html_url": "https://github.com/orgads",
+    "followers_url": "https://api.github.com/users/orgads/followers",
+    "following_url": "https://api.github.com/users/orgads/following{/other_user}",
+    "gists_url": "https://api.github.com/users/orgads/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/orgads/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/orgads/subscriptions",
+    "organizations_url": "https://api.github.com/users/orgads/orgs",
+    "repos_url": "https://api.github.com/users/orgads/repos",
+    "events_url": "https://api.github.com/users/orgads/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/orgads/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "orgads",
+    "id": 1246544,
+    "node_id": "MDQ6VXNlcjEyNDY1NDQ=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/1246544?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/orgads",
+    "html_url": "https://github.com/orgads",
+    "followers_url": "https://api.github.com/users/orgads/followers",
+    "following_url": "https://api.github.com/users/orgads/following{/other_user}",
+    "gists_url": "https://api.github.com/users/orgads/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/orgads/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/orgads/subscriptions",
+    "organizations_url": "https://api.github.com/users/orgads/orgs",
+    "repos_url": "https://api.github.com/users/orgads/repos",
+    "events_url": "https://api.github.com/users/orgads/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/orgads/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "610dcaac065c0f27daca84b87795ed26926864f5",
+      "url": "https://api.github.com/repos/libgit2/libgit2/commits/610dcaac065c0f27daca84b87795ed26926864f5",
+      "html_url": "https://github.com/libgit2/libgit2/commit/610dcaac065c0f27daca84b87795ed26926864f5"
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "additions": 2,
+    "deletions": 0
+  },
+  "files": [
+    {
+      "sha": "65772fcbe4ed1deb3d2f71d33aaae7ddf5bdb14b",
+      "filename": "src/libgit2/config.c",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 0,
+      "changes": 2,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33/src%2Flibgit2%2Fconfig.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/6d63f4b63af72aa41e41be3d7b3acaf5b093fd33/src%2Flibgit2%2Fconfig.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Flibgit2%2Fconfig.c?ref=6d63f4b63af72aa41e41be3d7b3acaf5b093fd33",
+      "patch": "@@ -1442,6 +1442,8 @@ int git_config_parse_bool(int *out, const char *value)\n \tif (git__parse_bool(out, value) == 0)\n \t\treturn 0;\n \n+\t/* git__parse_bool returns 0 for NULL, so this assertion should be correct */\n+\tGIT_ASSERT_ARG(value);\n \tif (git_config_parse_int32(out, value) == 0) {\n \t\t*out = !!(*out);\n \t\treturn 0;"
+    }
+  ]
+}

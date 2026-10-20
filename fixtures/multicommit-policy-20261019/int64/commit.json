@@ -1,0 +1,113 @@
+{
+  "sha": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "node_id": "C_kwDOAA3CHtoAKDFlOWJiZGMwNjg2NDJiZWI3Y2VjZDc4MGQ0YzU4ZTk1NzFhMGQ3ODc",
+  "commit": {
+    "author": {
+      "name": "Yvonne",
+      "email": "yvonnelxxxx@gmail.com",
+      "date": "2026-08-12T08:16:06Z"
+    },
+    "committer": {
+      "name": "Yvonne",
+      "email": "yvonnelxxxx@gmail.com",
+      "date": "2026-08-12T08:16:06Z"
+    },
+    "message": "fix signed-int-overflow inconfig_parse_int64",
+    "tree": {
+      "sha": "fafc2f3698db5e904e9f7f17347c7b2017e765f5",
+      "url": "https://api.github.com/repos/libgit2/libgit2/git/trees/fafc2f3698db5e904e9f7f17347c7b2017e765f5"
+    },
+    "url": "https://api.github.com/repos/libgit2/libgit2/git/commits/1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/libgit2/libgit2/commits/1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "html_url": "https://github.com/libgit2/libgit2/commit/1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "comments_url": "https://api.github.com/repos/libgit2/libgit2/commits/1e9bbdc068642beb7cecd780d4c58e9571a0d787/comments",
+  "author": {
+    "login": "yvonnelxxxx",
+    "id": 133305064,
+    "node_id": "U_kgDOB_IS6A",
+    "avatar_url": "https://avatars.githubusercontent.com/u/133305064?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yvonnelxxxx",
+    "html_url": "https://github.com/yvonnelxxxx",
+    "followers_url": "https://api.github.com/users/yvonnelxxxx/followers",
+    "following_url": "https://api.github.com/users/yvonnelxxxx/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yvonnelxxxx/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yvonnelxxxx/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yvonnelxxxx/subscriptions",
+    "organizations_url": "https://api.github.com/users/yvonnelxxxx/orgs",
+    "repos_url": "https://api.github.com/users/yvonnelxxxx/repos",
+    "events_url": "https://api.github.com/users/yvonnelxxxx/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yvonnelxxxx/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "yvonnelxxxx",
+    "id": 133305064,
+    "node_id": "U_kgDOB_IS6A",
+    "avatar_url": "https://avatars.githubusercontent.com/u/133305064?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/yvonnelxxxx",
+    "html_url": "https://github.com/yvonnelxxxx",
+    "followers_url": "https://api.github.com/users/yvonnelxxxx/followers",
+    "following_url": "https://api.github.com/users/yvonnelxxxx/following{/other_user}",
+    "gists_url": "https://api.github.com/users/yvonnelxxxx/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/yvonnelxxxx/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/yvonnelxxxx/subscriptions",
+    "organizations_url": "https://api.github.com/users/yvonnelxxxx/orgs",
+    "repos_url": "https://api.github.com/users/yvonnelxxxx/repos",
+    "events_url": "https://api.github.com/users/yvonnelxxxx/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/yvonnelxxxx/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "95ff8c2baceb270469657663ded9934d5faf5627",
+      "url": "https://api.github.com/repos/libgit2/libgit2/commits/95ff8c2baceb270469657663ded9934d5faf5627",
+      "html_url": "https://github.com/libgit2/libgit2/commit/95ff8c2baceb270469657663ded9934d5faf5627"
+    }
+  ],
+  "stats": {
+    "total": 27,
+    "additions": 24,
+    "deletions": 3
+  },
+  "files": [
+    {
+      "sha": "8f1c21bf4bc6702770992492429166a28d3bd03c",
+      "filename": "src/libgit2/config.c",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 3,
+      "changes": 9,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/1e9bbdc068642beb7cecd780d4c58e9571a0d787/src%2Flibgit2%2Fconfig.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/1e9bbdc068642beb7cecd780d4c58e9571a0d787/src%2Flibgit2%2Fconfig.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/src%2Flibgit2%2Fconfig.c?ref=1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+      "patch": "@@ -1431,17 +1431,20 @@ int git_config_parse_int64(int64_t *out, const char *value)\n \tswitch (*num_end) {\n \tcase 'g':\n \tcase 'G':\n-\t\tnum *= 1024;\n+\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n+\t\t\tgoto fail_parse;\n \t\t/* fallthrough */\n \n \tcase 'm':\n \tcase 'M':\n-\t\tnum *= 1024;\n+\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n+\t\t\tgoto fail_parse;\n \t\t/* fallthrough */\n \n \tcase 'k':\n \tcase 'K':\n-\t\tnum *= 1024;\n+\t\tif (git__multiply_int64_overflow(&num, num, 1024))\n+\t\t\tgoto fail_parse;\n \n \t\t/* check that that there are no more characters after the\n \t\t * given modifier suffix */"
+    },
+    {
+      "sha": "118d07717ea9805bc167ecee9e609b505f51c3c3",
+      "filename": "tests/libgit2/config/read.c",
+      "status": "modified",
+      "additions": 18,
+      "deletions": 0,
+      "changes": 18,
+      "blob_url": "https://github.com/libgit2/libgit2/blob/1e9bbdc068642beb7cecd780d4c58e9571a0d787/tests%2Flibgit2%2Fconfig%2Fread.c",
+      "raw_url": "https://github.com/libgit2/libgit2/raw/1e9bbdc068642beb7cecd780d4c58e9571a0d787/tests%2Flibgit2%2Fconfig%2Fread.c",
+      "contents_url": "https://api.github.com/repos/libgit2/libgit2/contents/tests%2Flibgit2%2Fconfig%2Fread.c?ref=1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+      "patch": "@@ -1035,3 +1035,21 @@ void test_config_read__get_mapped(void)\n \n \tgit_config_free(cfg);\n }\n+\n+void test_config_read__number_suffix_overflow(void)\n+{\n+\tint64_t i;\n+\n+\tcl_must_fail(git_config_parse_int64(&i, \"51539607552G\"));\n+\tcl_must_fail(git_config_parse_int64(&i, \"51539607552g\"));\n+\n+\tcl_must_fail(git_config_parse_int64(&i, \"9007199254740992k\"));\n+\n+\tcl_must_fail(git_config_parse_int64(&i, \"9000000000000000m\"));\n+\n+\tcl_git_pass(git_config_parse_int64(&i, \"8589934591G\"));\n+\tcl_assert_equal_i(i, INT64_C(8589934591) * 1024 * 1024 * 1024);\n+\n+\tcl_git_pass(git_config_parse_int64(&i, \"1g\"));\n+\tcl_assert_equal_i(i, 1024 * 1024 * 1024);\n+}\n\\ No newline at end of file"
+    }
+  ]
+}

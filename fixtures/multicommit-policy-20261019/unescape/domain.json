@@ -1,0 +1,12 @@
+{
+  "raw_bytes": 12,
+  "encoding": "each raw byte 0..2 maps to a,b,backslash",
+  "string_length": 12,
+  "nul_index": 12,
+  "object_bytes": 21,
+  "observations": [
+    "return_length",
+    "all 21 mutable input bytes"
+  ],
+  "nonaliasing": true
+}
