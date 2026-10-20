@@ -84,7 +84,7 @@ upstream/                   下载的完整源码归档，自动生成并被 Git
 
 ## 4. 环境准备
 
-从新机器开始的逐步安装、Windows/WSL 分工、Python 虚拟环境、模型配置、无模型冒烟检查和常见错误，见 **[详细环境配置 README](docs/environment/README.md)**。
+与当前实验一致的 Windows + WSL 安装、模型配置、环境检查和首次运行，见 **[环境配置 README](docs/environment/README.md)**。
 
 已验证的配置：Windows PowerShell + WSL Ubuntu 22.04，Python 3.10 或以上、CMake、Clang/LLVM 13、KLEE 3.2 Snap 及其 uclibc。原生 Ubuntu 也可以按分阶段方式运行。
 

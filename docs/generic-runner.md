@@ -6,7 +6,7 @@
 
 ## 1. 环境
 
-首次配置请先读 [详细环境配置 README](environment/README.md)，完成 KLEE、原生回放和覆盖工具检查后再运行实验。
+首次配置请先读 [Windows + WSL 环境配置 README](environment/README.md)，完成 KLEE、原生回放和覆盖工具检查后再运行实验。
 
 沿用 README 的 Clang/LLVM 13、KLEE 3.2、Python 3.10+、Git 和 `requirements.txt`。需要 `clang-13`、`opt-13`、`llvm-link-13`、`llvm-cov-13`、`llvm-profdata-13`，以及 KLEE 安装中的 `include/klee/klee.h` 和 `lib/libkleeRuntest.so`。
 
