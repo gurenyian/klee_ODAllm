@@ -1,0 +1,106 @@
+{
+  "function": {
+    "key": "dependency.c::classify",
+    "file": "dependency.c",
+    "name": "classify",
+    "static": false,
+    "signature": "int (unsigned int)",
+    "begin": 197,
+    "end": 264,
+    "body_begin": 226,
+    "body_end": 264,
+    "first_line": 11,
+    "last_line": 14,
+    "source": "int classify(unsigned input)\n{\n    return (int)count_bits(input);\n}",
+    "calls": [
+      "count_bits"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [
+      "count_bits"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "count_bits",
+        "offset": 244,
+        "argument_types": [
+          "unsigned int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 13,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "dependency.c::count_bits"
+    ],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": true,
+    "relevant_reasons": [
+      "return/control dependency (direct, local taint, or transitive callee)"
+    ],
+    "protected": false,
+    "shared_change_protection": [],
+    "subtree": [
+      "dependency.c::classify",
+      "dependency.c::count_bits"
+    ]
+  },
+  "input_scope": {
+    "commit": "67f3c54b70084dc32ed3cbdc33e61074a28f5431",
+    "harness_sha256": "1c099e8563eef331cd47a0958b850f56102b3128176352e90651a42192cae264",
+    "input_contract": "One symbolic unsigned input in [0,4095]; observe the int return value of process; no other inputs or persistent state.",
+    "cflags": [
+      "-std=c11",
+      "-I."
+    ]
+  },
+  "target": "target.c::process",
+  "harness": "#include \"oda_harness.h\"\n#include \"project.h\"\n\nint main(void)\n{\n    unsigned input;\n    klee_make_symbolic(&input, sizeof(input), \"input\");\n    klee_assume(input < 4096);\n    int result = process(input);\n    oda_observe(&result, sizeof(result));\n    return 0;\n}\n",
+  "decision": {
+    "key": "dependency.c::classify",
+    "leaf": false,
+    "request_llm": true,
+    "reason": "whole-driver pressure and prefix-stop impact",
+    "real_probe_seconds": 6.819390699999985,
+    "prefix_stop_probe": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=klee",
+        "--max-memory=2048",
+        "--only-output-states-covering-new",
+        "--max-tests=128",
+        "--max-time=5s",
+        "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/stop-probe-0",
+        "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/build/stop-0/program.bc"
+      ],
+      "seconds": 0.2276945840000053,
+      "exit_code": 0,
+      "watchdog_timeout": false,
+      "log": "logs/stop-probe-0",
+      "directory": "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/stop-probe-0",
+      "counts": {
+        "completed paths": 0,
+        "partially completed paths": 1,
+        "generated tests": 0
+      },
+      "time_limit_reached": false,
+      "errors": [],
+      "unresolved_declarations": [],
+      "external_calls": []
+    },
+    "seconds_difference": 6.59169611599998,
+    "path_difference": 1455,
+    "relevance": [
+      "return/control dependency (direct, local taint, or transitive callee)"
+    ]
+  },
+  "supporting_sources": {
+    "target.c": "#include \"project.h\"\nint process(unsigned input)\n{\n    int discarded = ignored(input);\n    (void)discarded;\n    unsigned flag = 0;\n    save_flag(&flag, input);\n    int score = classify(input);\n    if (score == 12) {\n        return 100;\n    }\n    if (flag) return 2;\n    return 0;\n}\n",
+    "dependency.c": "#include \"project.h\"\nstatic unsigned count_bits(unsigned input)\n{\n    unsigned count = 0;\n    for (unsigned i = 0; i < 12; ++i) {\n        if ((input >> i) & 1u) ++count;\n    }\n    return count;\n}\n\nint classify(unsigned input)\n{\n    return (int)count_bits(input);\n}\n\nvoid save_flag(unsigned *out, unsigned input)\n{\n    *out = input & 1u;\n}\n\nint ignored(unsigned input)\n{\n    return (int)(input & 7u);\n}\n"
+  }
+}

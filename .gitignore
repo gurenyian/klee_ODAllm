@@ -24,3 +24,4 @@ build*/
 core
 core.*
 klee-last
+.planning/

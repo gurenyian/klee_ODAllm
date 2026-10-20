@@ -1,0 +1,50 @@
+[
+  {
+    "key": "dependency.c::classify",
+    "leaf": false,
+    "request_llm": true,
+    "reason": "whole-driver pressure and prefix-stop impact",
+    "real_probe_seconds": 6.819390699999985,
+    "prefix_stop_probe": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=klee",
+        "--max-memory=2048",
+        "--only-output-states-covering-new",
+        "--max-tests=128",
+        "--max-time=5s",
+        "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/stop-probe-0",
+        "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/build/stop-0/program.bc"
+      ],
+      "seconds": 0.2276945840000053,
+      "exit_code": 0,
+      "watchdog_timeout": false,
+      "log": "logs/stop-probe-0",
+      "directory": "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/stop-probe-0",
+      "counts": {
+        "completed paths": 0,
+        "partially completed paths": 1,
+        "generated tests": 0
+      },
+      "time_limit_reached": false,
+      "errors": [],
+      "unresolved_declarations": [],
+      "external_calls": []
+    },
+    "seconds_difference": 6.59169611599998,
+    "path_difference": 1455,
+    "relevance": [
+      "return/control dependency (direct, local taint, or transitive callee)"
+    ]
+  },
+  {
+    "key": "dependency.c::count_bits",
+    "request_llm": false,
+    "reason": "candidate/budget cap"
+  },
+  {
+    "key": "dependency.c::save_flag",
+    "request_llm": false,
+    "reason": "candidate/budget cap"
+  }
+]

@@ -1,0 +1,123 @@
+{
+  "status": "passed",
+  "commit": "7bf87ab6987cf6b9e166e23d2d9dbdcd2511fb32",
+  "parent": "693021262ba0eeac2923bbce1b2262717019c807",
+  "target": "src/buf_text.c::git_buf_text_unescape",
+  "budget_seconds": 180,
+  "groups": {
+    "baseline": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=128",
+          "--max-time=158s",
+          "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/final-baseline",
+          "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/build/real/program.bc"
+        ],
+        "seconds": 1.8922629630000074,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-baseline",
+        "directory": "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/final-baseline",
+        "counts": {
+          "completed paths": 55,
+          "partially completed paths": 0,
+          "generated tests": 5
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 5,
+      "coverage": {
+        "changed_lines_total": 3,
+        "changed_lines_hit": 3,
+        "changed_lines": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_total": 3,
+        "target_lines_hit": 3,
+        "target_branch_sides_total": 0,
+        "target_branch_sides_hit": 0,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 2.038225151000006,
+      "budget_exceeded": false
+    },
+    "policy": {
+      "status": "passed",
+      "klee": {
+        "command": [
+          "/snap/bin/klee",
+          "--libc=klee",
+          "--max-memory=2048",
+          "--only-output-states-covering-new",
+          "--max-tests=128",
+          "--max-time=154s",
+          "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/final-policy",
+          "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/build/real/program.bc"
+        ],
+        "seconds": 0.3456042660000094,
+        "exit_code": 0,
+        "watchdog_timeout": false,
+        "log": "logs/final-policy",
+        "directory": "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/final-policy",
+        "counts": {
+          "completed paths": 55,
+          "partially completed paths": 0,
+          "generated tests": 5
+        },
+        "time_limit_reached": false,
+        "errors": [],
+        "unresolved_declarations": [],
+        "external_calls": []
+      },
+      "unique_inputs": 5,
+      "coverage": {
+        "changed_lines_total": 3,
+        "changed_lines_hit": 3,
+        "changed_lines": [
+          59,
+          60,
+          61
+        ],
+        "changed_lines_covered": [
+          59,
+          60,
+          61
+        ],
+        "target_lines_total": 3,
+        "target_lines_hit": 3,
+        "target_branch_sides_total": 0,
+        "target_branch_sides_hit": 0,
+        "all_dependencies_real": true,
+        "whole_application_reachability_claim": false
+      },
+      "total_charged_seconds": 5.060024454999905,
+      "budget_exceeded": false
+    }
+  },
+  "adopted_summaries": [],
+  "adoption": [],
+  "policy_preparation_seconds": 4.567923114999928,
+  "common_setup_seconds": 24.05493683399999,
+  "accounting": "Each group charges its final KLEE + real replay. Policy additionally charges AST/diff analysis, real and prefix probes, model requests, validation and policy builds/audit. Common Git checkout and initial real builds, coverage export and report are excluded.",
+  "limitations": [
+    "offline, bounded harness only; sampled behavior checking is not equivalence proof",
+    "prefix-stop profiling measures whole-driver effects, not exclusive per-function time",
+    "local variable taint and syntactic writes; complex alias/control dependence is incomplete"
+  ]
+}

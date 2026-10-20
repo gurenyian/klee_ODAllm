@@ -1,0 +1,1803 @@
+[
+  {
+    "key": "src/buf_text.c::git_buf_text_puts_escaped",
+    "file": "src/buf_text.c",
+    "name": "git_buf_text_puts_escaped",
+    "static": false,
+    "signature": "int (git_buf *, const char *, const char *, const char *)",
+    "begin": 226,
+    "end": 1257,
+    "body_begin": 340,
+    "body_end": 1257,
+    "first_line": 9,
+    "last_line": 56,
+    "source": "int git_buf_text_puts_escaped(\n\tgit_buf *buf,\n\tconst char *string,\n\tconst char *esc_chars,\n\tconst char *esc_with)\n{\n\tconst char *scan;\n\tsize_t total = 0, esc_len = strlen(esc_with), count;\n\n\tif (!string)\n\t\treturn 0;\n\n\tfor (scan = string; *scan; ) {\n\t\t/* count run of non-escaped characters */\n\t\tcount = strcspn(scan, esc_chars);\n\t\ttotal += count;\n\t\tscan += count;\n\t\t/* count run of escaped characters */\n\t\tcount = strspn(scan, esc_chars);\n\t\ttotal += count * (esc_len + 1);\n\t\tscan += count;\n\t}\n\n\tif (git_buf_grow(buf, buf->size + total + 1) < 0)\n\t\treturn -1;\n\n\tfor (scan = string; *scan; ) {\n\t\tcount = strcspn(scan, esc_chars);\n\n\t\tmemmove(buf->ptr + buf->size, scan, count);\n\t\tscan += count;\n\t\tbuf->size += count;\n\n\t\tfor (count = strspn(scan, esc_chars); count > 0; --count) {\n\t\t\t/* copy escape sequence */\n\t\t\tmemmove(buf->ptr + buf->size, esc_with, esc_len);\n\t\t\tbuf->size += esc_len;\n\t\t\t/* copy character to be escaped */\n\t\t\tbuf->ptr[buf->size] = *scan;\n\t\t\tbuf->size++;\n\t\t\tscan++;\n\t\t}\n\t}\n\n\tbuf->ptr[buf->size] = '\\0';\n\n\treturn 0;\n}",
+    "calls": [
+      "git_buf_grow",
+      "memmove",
+      "strcspn",
+      "strlen",
+      "strspn"
+    ],
+    "condition_dependencies": [
+      "git_buf_grow",
+      "strcspn",
+      "strlen",
+      "strspn"
+    ],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 919,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1088,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1151,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1183,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1216,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "strlen",
+        "offset": 390,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 16,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcspn",
+        "offset": 529,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 23,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strspn",
+        "offset": 640,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 27,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "git_buf_grow",
+        "offset": 725,
+        "argument_types": [
+          "git_buf *",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 32,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcspn",
+        "offset": 827,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 36,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "memmove",
+        "offset": 856,
+        "argument_types": [
+          "void *",
+          "const void *",
+          "size_t"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 38,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "strspn",
+        "offset": 955,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 42,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "memmove",
+        "offset": 1035,
+        "argument_types": [
+          "void *",
+          "const void *",
+          "size_t"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 44,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "git_buf_grow",
+      "memmove",
+      "strcspn",
+      "strlen",
+      "strspn"
+    ],
+    "condition_edges": [],
+    "changed": true,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": true,
+    "subtree": [
+      "src/buf_text.c::git_buf_text_puts_escaped"
+    ]
+  },
+  {
+    "key": "src/buf_text.c::git_buf_text_unescape",
+    "file": "src/buf_text.c",
+    "name": "git_buf_text_unescape",
+    "static": false,
+    "signature": "void (git_buf *)",
+    "begin": 1259,
+    "end": 1341,
+    "body_begin": 1300,
+    "body_end": 1341,
+    "first_line": 58,
+    "last_line": 61,
+    "source": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+    "calls": [
+      "git__unescape"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 1303,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "git__unescape",
+        "offset": 1315,
+        "argument_types": [
+          "char *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 60,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "src/util.c::git__unescape"
+    ],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": true,
+    "reachable": true,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": true,
+    "subtree": [
+      "src/buf_text.c::git_buf_text_unescape",
+      "src/util.c::git__unescape"
+    ]
+  },
+  {
+    "key": "src/buf_text.c::git_buf_text_common_prefix",
+    "file": "src/buf_text.c",
+    "name": "git_buf_text_common_prefix",
+    "static": false,
+    "signature": "int (git_buf *, const git_strarray *)",
+    "begin": 1343,
+    "end": 1943,
+    "body_begin": 1417,
+    "body_end": 1943,
+    "first_line": 63,
+    "last_line": 91,
+    "source": "int git_buf_text_common_prefix(git_buf *buf, const git_strarray *strings)\n{\n\tsize_t i;\n\tconst char *str, *pfx;\n\n\tgit_buf_clear(buf);\n\n\tif (!strings || !strings->count)\n\t\treturn 0;\n\n\t/* initialize common prefix to first string */\n\tif (git_buf_sets(buf, strings->strings[0]) < 0)\n\t\treturn -1;\n\n\t/* go through the rest of the strings, truncating to shared prefix */\n\tfor (i = 1; i < strings->count; ++i) {\n\n\t\tfor (str = strings->strings[i], pfx = buf->ptr;\n\t\t\t *str && *str == *pfx; str++, pfx++)\n\t\t\t/* scanning */;\n\n\t\tgit_buf_truncate(buf, pfx - buf->ptr);\n\n\t\tif (!buf->size)\n\t\t\tbreak;\n\t}\n\n\treturn 0;\n}",
+    "calls": [
+      "git_buf_clear",
+      "git_buf_sets",
+      "git_buf_truncate"
+    ],
+    "condition_dependencies": [
+      "git_buf_sets"
+    ],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "git_buf_clear",
+        "offset": 1456,
+        "argument_types": [
+          "git_buf *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 68,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "git_buf_sets",
+        "offset": 1577,
+        "argument_types": [
+          "git_buf *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 74,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "git_buf_truncate",
+        "offset": 1859,
+        "argument_types": [
+          "git_buf *",
+          "size_t"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 84,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "git_buf_clear",
+      "git_buf_sets",
+      "git_buf_truncate"
+    ],
+    "condition_edges": [],
+    "changed": true,
+    "reachable": false,
+    "relevant_reasons": [
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": true,
+    "subtree": [
+      "src/buf_text.c::git_buf_text_common_prefix"
+    ]
+  },
+  {
+    "key": "src/buf_text.c::git_buf_text_detect_bom",
+    "file": "src/buf_text.c",
+    "name": "git_buf_text_detect_bom",
+    "static": false,
+    "signature": "int (git_bom_t *, const git_buf *, size_t)",
+    "begin": 2325,
+    "end": 3200,
+    "body_begin": 2404,
+    "body_end": 3200,
+    "first_line": 112,
+    "last_line": 159,
+    "source": "int git_buf_text_detect_bom(git_bom_t *bom, const git_buf *buf, size_t offset)\n{\n\tconst char *ptr;\n\tsize_t len;\n\n\t/* need at least 2 bytes after offset to look for any BOM */\n\tif (buf->size < offset + 2)\n\t\treturn 0;\n\n\tptr = buf->ptr + offset;\n\tlen = buf->size - offset;\n\n\tswitch (*ptr++) {\n\tcase 0:\n\t\tif (len >= 4 && ptr[0] == 0 && ptr[1] == '\\xFE' && ptr[2] == '\\xFF') {\n\t\t\t*bom = GIT_BOM_UTF32_BE;\n\t\t\treturn 4;\n\t\t}\n\t\tbreak;\n\tcase '\\xEF':\n\t\tif (len >= 3 && ptr[0] == '\\xBB' && ptr[1] == '\\xBF') {\n\t\t\t*bom = GIT_BOM_UTF8;\n\t\t\treturn 3;\n\t\t}\n\t\tbreak;\n\tcase '\\xFE':\n\t\tif (*ptr == '\\xFF') {\n\t\t\t*bom = GIT_BOM_UTF16_BE;\n\t\t\treturn 2;\n\t\t}\n\t\tbreak;\n\tcase '\\xFF':\n\t\tif (*ptr != '\\xFE')\n\t\t\tbreak;\n\t\tif (len >= 4 && ptr[1] == 0 && ptr[2] == 0) {\n\t\t\t*bom = GIT_BOM_UTF32_LE;\n\t\t\treturn 4;\n\t\t} else {\n\t\t\t*bom = GIT_BOM_UTF16_LE;\n\t\t\treturn 2;\n\t\t}\n\t\tbreak;\n\tdefault:\n\t\tbreak;\n\t}\n\n\treturn 0;\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 2700,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 2826,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 2914,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 3062,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 3114,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": true,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": true,
+    "subtree": [
+      "src/buf_text.c::git_buf_text_detect_bom"
+    ]
+  },
+  {
+    "key": "src/util.c::git_libgit2_version",
+    "file": "src/util.c",
+    "name": "git_libgit2_version",
+    "static": false,
+    "signature": "void (int *, int *, int *)",
+    "begin": 365,
+    "end": 515,
+    "body_begin": 424,
+    "body_end": 515,
+    "first_line": 18,
+    "last_line": 23,
+    "source": "void git_libgit2_version(int *major, int *minor, int *rev)\n{\n\t*major = LIBGIT2_VER_MAJOR;\n\t*minor = LIBGIT2_VER_MINOR;\n\t*rev = LIBGIT2_VER_REVISION;\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 427,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 456,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 485,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git_libgit2_version"
+    ]
+  },
+  {
+    "key": "src/util.c::git_libgit2_capabilities",
+    "file": "src/util.c",
+    "name": "git_libgit2_capabilities",
+    "static": false,
+    "signature": "int (void)",
+    "begin": 517,
+    "end": 680,
+    "body_begin": 548,
+    "body_end": 680,
+    "first_line": 25,
+    "last_line": 35,
+    "source": "int git_libgit2_capabilities()\n{\n\treturn 0\n#ifdef GIT_THREADS\n\t\t| GIT_CAP_THREADS\n#endif\n#if defined(GIT_SSL) || defined(GIT_WINHTTP)\n\t\t| GIT_CAP_HTTPS\n#endif\n\t;\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git_libgit2_capabilities"
+    ]
+  },
+  {
+    "key": "src/util.c::git_strarray_free",
+    "file": "src/util.c",
+    "name": "git_strarray_free",
+    "static": false,
+    "signature": "void (git_strarray *)",
+    "begin": 682,
+    "end": 837,
+    "body_begin": 726,
+    "body_end": 837,
+    "first_line": 37,
+    "last_line": 44,
+    "source": "void git_strarray_free(git_strarray *array)\n{\n\tsize_t i;\n\tfor (i = 0; i < array->count; ++i)\n\t\tgit__free(array->strings[i]);\n\n\tgit__free(array->strings);\n}",
+    "calls": [
+      "free"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "free",
+        "offset": 777,
+        "argument_types": [
+          "void *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 41,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "free",
+        "offset": 809,
+        "argument_types": [
+          "void *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 43,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "free"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git_strarray_free"
+    ]
+  },
+  {
+    "key": "src/util.c::git_strarray_copy",
+    "file": "src/util.c",
+    "name": "git_strarray_copy",
+    "static": false,
+    "signature": "int (git_strarray *, const git_strarray *)",
+    "begin": 839,
+    "end": 1339,
+    "body_begin": 905,
+    "body_end": 1339,
+    "first_line": 46,
+    "last_line": 73,
+    "source": "int git_strarray_copy(git_strarray *tgt, const git_strarray *src)\n{\n\tsize_t i;\n\n\tassert(tgt && src);\n\n\tmemset(tgt, 0, sizeof(*tgt));\n\n\tif (!src->count)\n\t\treturn 0;\n\n\ttgt->strings = git__calloc(src->count, sizeof(char *));\n\tGITERR_CHECK_ALLOC(tgt->strings);\n\n\tfor (i = 0; i < src->count; ++i) {\n\t\ttgt->strings[tgt->count] = git__strdup(src->strings[i]);\n\n\t\tif (!tgt->strings[tgt->count]) {\n\t\t\tgit_strarray_free(tgt);\n\t\t\tmemset(tgt, 0, sizeof(*tgt));\n\t\t\treturn -1;\n\t\t}\n\n\t\ttgt->count++;\n\t}\n\n\treturn 0;\n}",
+    "calls": [
+      "__assert_fail",
+      "git__calloc",
+      "git__strdup",
+      "git_strarray_free",
+      "memset"
+    ],
+    "condition_dependencies": [
+      "git__calloc"
+    ],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 1005,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1135,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 1309,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "__assert_fail",
+        "offset": 920,
+        "argument_types": [
+          "const char *",
+          "const char *",
+          "unsigned int",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 50,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "memset",
+        "offset": 942,
+        "argument_types": [
+          "void *",
+          "int",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 52,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "git__calloc",
+        "offset": 1020,
+        "argument_types": [
+          "size_t",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 57,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "git__strdup",
+        "offset": 1162,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 61,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "git_strarray_free",
+        "offset": 1231,
+        "argument_types": [
+          "git_strarray *"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 64,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "memset",
+        "offset": 1258,
+        "argument_types": [
+          "void *",
+          "int",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 65,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "src/util.c::git_strarray_free"
+    ],
+    "external_calls": [
+      "__assert_fail",
+      "git__calloc",
+      "git__strdup",
+      "memset"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git_strarray_copy",
+      "src/util.c::git_strarray_free"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strtol64",
+    "file": "src/util.c",
+    "name": "git__strtol64",
+    "static": false,
+    "signature": "int (int64_t *, const char *, const char **, int)",
+    "begin": 1341,
+    "end": 2590,
+    "body_begin": 1425,
+    "body_end": 2590,
+    "first_line": 75,
+    "last_line": 155,
+    "source": "int git__strtol64(int64_t *result, const char *nptr, const char **endptr, int base)\n{\n\tconst char *p;\n\tint64_t n, nn;\n\tint c, ovfl, v, neg, ndig;\n\n\tp = nptr;\n\tneg = 0;\n\tn = 0;\n\tndig = 0;\n\tovfl = 0;\n\n\t/*\n\t * White space\n\t */\n\twhile (git__isspace(*p))\n\t\tp++;\n\n\t/*\n\t * Sign\n\t */\n\tif (*p == '-' || *p == '+')\n\t\tif (*p++ == '-')\n\t\t\tneg = 1;\n\n\t/*\n\t * Base\n\t */\n\tif (base == 0) {\n\t\tif (*p != '0')\n\t\t\tbase = 10;\n\t\telse {\n\t\t\tbase = 8;\n\t\t\tif (p[1] == 'x' || p[1] == 'X') {\n\t\t\t\tp += 2;\n\t\t\t\tbase = 16;\n\t\t\t}\n\t\t}\n\t} else if (base == 16 && *p == '0') {\n\t\tif (p[1] == 'x' || p[1] == 'X')\n\t\t\tp += 2;\n\t} else if (base < 0 || 36 < base)\n\t\tgoto Return;\n\n\t/*\n\t * Non-empty sequence of digits\n\t */\n\tfor (;; p++,ndig++) {\n\t\tc = *p;\n\t\tv = base;\n\t\tif ('0'<=c && c<='9')\n\t\t\tv = c - '0';\n\t\telse if ('a'<=c && c<='z')\n\t\t\tv = c - 'a' + 10;\n\t\telse if ('A'<=c && c<='Z')\n\t\t\tv = c - 'A' + 10;\n\t\tif (v >= base)\n\t\t\tbreak;\n\t\tnn = n*base + v;\n\t\tif (nn < n)\n\t\t\tovfl = 1;\n\t\tn = nn;\n\t}\n\nReturn:\n\tif (ndig == 0) {\n\t\tgiterr_set(GITERR_INVALID, \"Failed to convert string to long. Not a number\");\n\t\treturn -1;\n\t}\n\n\tif (endptr)\n\t\t*endptr = p;\n\n\tif (ovfl) {\n\t\tgiterr_set(GITERR_INVALID, \"Failed to convert string to long. Overflow error\");\n\t\treturn -1;\n\t}\n\n\t*result = neg ? -n : n;\n\treturn 0;\n}",
+    "calls": [
+      "git__isspace",
+      "giterr_set"
+    ],
+    "condition_dependencies": [
+      "git__isspace"
+    ],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 2427,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 2554,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "git__isspace",
+        "offset": 1573,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 90,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "giterr_set",
+        "offset": 2317,
+        "argument_types": [
+          "int",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 141,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "giterr_set",
+        "offset": 2456,
+        "argument_types": [
+          "int",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 149,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "git__isspace",
+      "giterr_set"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strtol64"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strtol32",
+    "file": "src/util.c",
+    "name": "git__strtol32",
+    "static": false,
+    "signature": "int (int32_t *, const char *, const char **, int)",
+    "begin": 2592,
+    "end": 3002,
+    "body_begin": 2676,
+    "body_end": 3002,
+    "first_line": 157,
+    "last_line": 175,
+    "source": "int git__strtol32(int32_t *result, const char *nptr, const char **endptr, int base)\n{\n\tint error;\n\tint32_t tmp_int;\n\tint64_t tmp_long;\n\n\tif ((error = git__strtol64(&tmp_long, nptr, endptr, base)) < 0)\n\t\treturn error;\n\n\ttmp_int = tmp_long & 0xFFFFFFFF;\n\tif (tmp_int != tmp_long) {\n\t\tgiterr_set(GITERR_INVALID, \"Failed to convert. '%s' is too large\", nptr);\n\t\treturn -1;\n\t}\n\n\t*result = tmp_int;\n\n\treturn error;\n}",
+    "calls": [
+      "git__strtol64",
+      "giterr_set"
+    ],
+    "condition_dependencies": [
+      "git__strtol64"
+    ],
+    "return_dependencies": [
+      "git__strtol64"
+    ],
+    "writes": [
+      {
+        "offset": 2966,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "git__strtol64",
+        "offset": 2742,
+        "argument_types": [
+          "int64_t *",
+          "const char *",
+          "const char **",
+          "int"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 163,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "giterr_set",
+        "offset": 2874,
+        "argument_types": [
+          "int",
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 168,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "src/util.c::git__strtol64"
+    ],
+    "external_calls": [
+      "giterr_set"
+    ],
+    "condition_edges": [
+      "src/util.c::git__strtol64"
+    ],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strtol32",
+      "src/util.c::git__strtol64"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strcmp",
+    "file": "src/util.c",
+    "name": "git__strcmp",
+    "static": false,
+    "signature": "int (const char *, const char *)",
+    "begin": 3004,
+    "end": 3172,
+    "body_begin": 3050,
+    "body_end": 3172,
+    "first_line": 177,
+    "last_line": 182,
+    "source": "int git__strcmp(const char *a, const char *b)\n{\n\twhile (*a && *b && *a == *b)\n\t\t++a, ++b;\n\treturn (int)(*(const unsigned char *)a) - (int)(*(const unsigned char *)b);\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strcmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strcasecmp",
+    "file": "src/util.c",
+    "name": "git__strcasecmp",
+    "static": false,
+    "signature": "int (const char *, const char *)",
+    "begin": 3174,
+    "end": 3324,
+    "body_begin": 3224,
+    "body_end": 3324,
+    "first_line": 184,
+    "last_line": 189,
+    "source": "int git__strcasecmp(const char *a, const char *b)\n{\n\twhile (*a && *b && tolower(*a) == tolower(*b))\n\t\t++a, ++b;\n\treturn (tolower(*a) - tolower(*b));\n}",
+    "calls": [
+      "tolower"
+    ],
+    "condition_dependencies": [
+      "tolower"
+    ],
+    "return_dependencies": [
+      "tolower"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "tolower",
+        "offset": 3246,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 186,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3261,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 186,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3295,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 188,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3309,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 188,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "tolower"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strcasecmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strncmp",
+    "file": "src/util.c",
+    "name": "git__strncmp",
+    "static": false,
+    "signature": "int (const char *, const char *, size_t)",
+    "begin": 3326,
+    "end": 3540,
+    "body_begin": 3384,
+    "body_end": 3540,
+    "first_line": 191,
+    "last_line": 198,
+    "source": "int git__strncmp(const char *a, const char *b, size_t sz)\n{\n\twhile (sz && *a && *b && *a == *b)\n\t\t--sz, ++a, ++b;\n\tif (!sz)\n\t\treturn 0;\n\treturn (int)(*(const unsigned char *)a) - (int)(*(const unsigned char *)b);\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strncmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strncasecmp",
+    "file": "src/util.c",
+    "name": "git__strncasecmp",
+    "static": false,
+    "signature": "int (const char *, const char *, size_t)",
+    "begin": 3542,
+    "end": 3726,
+    "body_begin": 3604,
+    "body_end": 3726,
+    "first_line": 200,
+    "last_line": 205,
+    "source": "int git__strncasecmp(const char *a, const char *b, size_t sz)\n{\n\twhile (sz && *a && *b && tolower(*a) == tolower(*b))\n\t\t--sz, ++a, ++b;\n\treturn !sz ? 0 : (tolower(*a) - tolower(*b));\n}",
+    "calls": [
+      "tolower"
+    ],
+    "condition_dependencies": [
+      "tolower"
+    ],
+    "return_dependencies": [
+      "tolower"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "tolower",
+        "offset": 3632,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 202,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3647,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 202,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3697,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 204,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "tolower",
+        "offset": 3711,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 204,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "tolower"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strncasecmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strntolower",
+    "file": "src/util.c",
+    "name": "git__strntolower",
+    "static": false,
+    "signature": "void (char *, size_t)",
+    "begin": 3728,
+    "end": 3855,
+    "body_begin": 3773,
+    "body_end": 3855,
+    "first_line": 207,
+    "last_line": 214,
+    "source": "void git__strntolower(char *str, size_t len)\n{\n\tsize_t i;\n\n\tfor (i = 0; i < len; ++i) {\n\t\tstr[i] = (char) tolower(str[i]);\n\t}\n}",
+    "calls": [
+      "tolower"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 3818,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "tolower",
+        "offset": 3834,
+        "argument_types": [
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 212,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "tolower"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strntolower"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strtolower",
+    "file": "src/util.c",
+    "name": "git__strtolower",
+    "static": false,
+    "signature": "void (char *)",
+    "begin": 3857,
+    "end": 3929,
+    "body_begin": 3889,
+    "body_end": 3929,
+    "first_line": 216,
+    "last_line": 219,
+    "source": "void git__strtolower(char *str)\n{\n\tgit__strntolower(str, strlen(str));\n}",
+    "calls": [
+      "git__strntolower",
+      "strlen"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "git__strntolower",
+        "offset": 3892,
+        "argument_types": [
+          "char *",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": true,
+        "line": 218,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "strlen",
+        "offset": 3914,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 218,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [
+      "src/util.c::git__strntolower"
+    ],
+    "external_calls": [
+      "strlen"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree",
+      "conservative possible write through a pointer argument"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strntolower",
+      "src/util.c::git__strtolower"
+    ]
+  },
+  {
+    "key": "src/util.c::git__prefixcmp",
+    "file": "src/util.c",
+    "name": "git__prefixcmp",
+    "static": false,
+    "signature": "int (const char *, const char *)",
+    "begin": 3931,
+    "end": 4108,
+    "body_begin": 3987,
+    "body_end": 4108,
+    "first_line": 221,
+    "last_line": 230,
+    "source": "int git__prefixcmp(const char *str, const char *prefix)\n{\n\tfor (;;) {\n\t\tunsigned char p = *(prefix++), s;\n\t\tif (!p)\n\t\t\treturn 0;\n\t\tif ((s = *(str++)) != p)\n\t\t\treturn s - p;\n\t}\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__prefixcmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__prefixcmp_icase",
+    "file": "src/util.c",
+    "name": "git__prefixcmp_icase",
+    "static": false,
+    "signature": "int (const char *, const char *)",
+    "begin": 4110,
+    "end": 4225,
+    "body_begin": 4172,
+    "body_end": 4225,
+    "first_line": 232,
+    "last_line": 235,
+    "source": "int git__prefixcmp_icase(const char *str, const char *prefix)\n{\n\treturn strncasecmp(str, prefix, strlen(prefix));\n}",
+    "calls": [
+      "strlen",
+      "strncasecmp"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [
+      "strlen",
+      "strncasecmp"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "strncasecmp",
+        "offset": 4182,
+        "argument_types": [
+          "const char *",
+          "const char *",
+          "unsigned long"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 234,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "strlen",
+        "offset": 4207,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 234,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "strlen",
+      "strncasecmp"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__prefixcmp_icase"
+    ]
+  },
+  {
+    "key": "src/util.c::git__suffixcmp",
+    "file": "src/util.c",
+    "name": "git__suffixcmp",
+    "static": false,
+    "signature": "int (const char *, const char *)",
+    "begin": 4227,
+    "end": 4403,
+    "body_begin": 4283,
+    "body_end": 4403,
+    "first_line": 237,
+    "last_line": 244,
+    "source": "int git__suffixcmp(const char *str, const char *suffix)\n{\n\tsize_t a = strlen(str);\n\tsize_t b = strlen(suffix);\n\tif (a < b)\n\t\treturn -1;\n\treturn strcmp(str + (a - b), suffix);\n}",
+    "calls": [
+      "strcmp",
+      "strlen"
+    ],
+    "condition_dependencies": [
+      "strlen"
+    ],
+    "return_dependencies": [
+      "strcmp",
+      "strlen"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "strlen",
+        "offset": 4297,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 239,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strlen",
+        "offset": 4322,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 240,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcmp",
+        "offset": 4371,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 243,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "strcmp",
+      "strlen"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__suffixcmp"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strtok",
+    "file": "src/util.c",
+    "name": "git__strtok",
+    "static": false,
+    "signature": "char *(char **, const char *)",
+    "begin": 4405,
+    "end": 4708,
+    "body_begin": 4452,
+    "body_end": 4708,
+    "first_line": 246,
+    "last_line": 269,
+    "source": "char *git__strtok(char **end, const char *sep)\n{\n\tchar *ptr = *end;\n\n\twhile (*ptr && strchr(sep, *ptr))\n\t\t++ptr;\n\n\tif (*ptr) {\n\t\tchar *start = ptr;\n\t\t*end = start + 1;\n\n\t\twhile (**end && !strchr(sep, **end))\n\t\t\t++*end;\n\n\t\tif (**end) {\n\t\t\t**end = '\\0';\n\t\t\t++*end;\n\t\t}\n\n\t\treturn start;\n\t}\n\n\treturn NULL;\n}",
+    "calls": [
+      "strchr"
+    ],
+    "condition_dependencies": [
+      "strchr"
+    ],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 4555,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 4616,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 4643,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 4660,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "strchr",
+        "offset": 4490,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 250,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strchr",
+        "offset": 4593,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 257,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "strchr"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strtok"
+    ]
+  },
+  {
+    "key": "src/util.c::git__hexdump",
+    "file": "src/util.c",
+    "name": "git__hexdump",
+    "static": false,
+    "signature": "void (const char *, size_t)",
+    "begin": 4710,
+    "end": 5699,
+    "body_begin": 4760,
+    "body_end": 5699,
+    "first_line": 271,
+    "last_line": 314,
+    "source": "void git__hexdump(const char *buffer, size_t len)\n{\n\tstatic const size_t LINE_WIDTH = 16;\n\n\tsize_t line_count, last_line, i, j;\n\tconst char *line;\n\n\tline_count = (len / LINE_WIDTH);\n\tlast_line = (len % LINE_WIDTH);\n\n\tfor (i = 0; i < line_count; ++i) {\n\t\tline = buffer + (i * LINE_WIDTH);\n\t\tfor (j = 0; j < LINE_WIDTH; ++j, ++line)\n\t\t\tprintf(\"%02X \", (unsigned char)*line & 0xFF);\n\n\t\tprintf(\"| \");\n\n\t\tline = buffer + (i * LINE_WIDTH);\n\t\tfor (j = 0; j < LINE_WIDTH; ++j, ++line)\n\t\t\tprintf(\"%c\", (*line >= 32 && *line <= 126) ? *line : '.');\n\n\t\tprintf(\"\\n\");\n\t}\n\n\tif (last_line > 0) {\n\n\t\tline = buffer + (line_count * LINE_WIDTH);\n\t\tfor (j = 0; j < last_line; ++j, ++line)\n\t\t\tprintf(\"%02X \", (unsigned char)*line & 0xFF);\n\n\t\tfor (j = 0; j < (LINE_WIDTH - last_line); ++j)\n\t\t\tprintf(\"\t\");\n\n\t\tprintf(\"| \");\n\n\t\tline = buffer + (line_count * LINE_WIDTH);\n\t\tfor (j = 0; j < last_line; ++j, ++line)\n\t\t\tprintf(\"%c\", (*line >= 32 && *line <= 126) ? *line : '.');\n\n\t\tprintf(\"\\n\");\n\t}\n\n\tprintf(\"\\n\");\n}",
+    "calls": [
+      "printf"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "printf",
+        "offset": 5044,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 284,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5093,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 286,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5190,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 290,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5252,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 292,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5383,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 299,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5482,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 302,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5498,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 304,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5603,
+        "argument_types": [
+          "const char *",
+          "int"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 308,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5665,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 310,
+        "return_affects_condition": false
+      },
+      {
+        "callee": "printf",
+        "offset": 5684,
+        "argument_types": [
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 313,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "printf"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__hexdump"
+    ]
+  },
+  {
+    "key": "src/util.c::git__hash",
+    "file": "src/util.c",
+    "name": "git__hash",
+    "static": false,
+    "signature": "uint32_t (const void *, int, uint32_t)",
+    "begin": 6410,
+    "end": 7279,
+    "body_begin": 6470,
+    "body_end": 7279,
+    "first_line": 360,
+    "last_line": 409,
+    "source": "uint32_t git__hash(const void *key, int len, uint32_t seed)\n{\n\n#define MURMUR_BLOCK() {\\\n\tk1 *= c1; \\\n\tk1 = git__rotl(k1,11);\\\n\tk1 *= c2;\\\n\th1 ^= k1;\\\n\th1 = h1*3 + 0x52dce729;\\\n\tc1 = c1*5 + 0x7b7d159c;\\\n\tc2 = c2*5 + 0x6bce6396;\\\n}\n\n\tconst uint8_t *data = (const uint8_t*)key;\n\tconst int nblocks = len / 4;\n\n\tconst uint32_t *blocks = (const uint32_t *)(data + nblocks * 4);\n\tconst uint8_t *tail = (const uint8_t *)(data + nblocks * 4);\n\n\tuint32_t h1 = 0x971e137b ^ seed;\n\tuint32_t k1;\n\n\tuint32_t c1 = 0x95543787;\n\tuint32_t c2 = 0x2ad7eb25;\n\n\tint i;\n\n\tfor (i = -nblocks; i; i++) {\n\t\tk1 = blocks[i];\n\t\tMURMUR_BLOCK();\n\t}\n\n\tk1 = 0;\n\n\tswitch(len & 3) {\n\tcase 3: k1 ^= tail[2] << 16;\n\tcase 2: k1 ^= tail[1] << 8;\n\tcase 1: k1 ^= tail[0];\n\t\t\tMURMUR_BLOCK();\n\t}\n\n\th1 ^= len;\n\th1 ^= h1 >> 16;\n\th1 *= 0x85ebca6b;\n\th1 ^= h1 >> 13;\n\th1 *= 0xc2b2ae35;\n\th1 ^= h1 >> 16;\n\n\treturn h1;\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__hash"
+    ]
+  },
+  {
+    "key": "src/util.c::git__bsearch",
+    "file": "src/util.c",
+    "name": "git__bsearch",
+    "static": false,
+    "signature": "int (void **, size_t, const void *, int (*)(const void *, const void *), size_t *)",
+    "begin": 7430,
+    "end": 7997,
+    "body_begin": 7564,
+    "body_end": 7997,
+    "first_line": 418,
+    "last_line": 446,
+    "source": "int git__bsearch(\n\tvoid **array,\n\tsize_t array_len,\n\tconst void *key,\n\tint (*compare)(const void *, const void *),\n\tsize_t *position)\n{\n\tunsigned int lim;\n\tint cmp = -1;\n\tvoid **part, **base = array;\n\n\tfor (lim = (unsigned int)array_len; lim != 0; lim >>= 1) {\n\t\tpart = base + (lim >> 1);\n\t\tcmp = (*compare)(key, *part);\n\t\tif (cmp == 0) {\n\t\t\tbase = part;\n\t\t\tbreak;\n\t\t}\n\t\tif (cmp > 0) { /* key > p; take right partition */\n\t\t\tbase = part + 1;\n\t\t\tlim--;\n\t\t} /* else take left partition */\n\t}\n\n\tif (position)\n\t\t*position = (base - array);\n\n\treturn (cmp == 0) ? 0 : -1;\n}",
+    "calls": [
+      "<indirect>"
+    ],
+    "condition_dependencies": [
+      "<indirect>"
+    ],
+    "return_dependencies": [
+      "<indirect>"
+    ],
+    "writes": [
+      {
+        "offset": 7938,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "<indirect>",
+        "offset": 7727,
+        "argument_types": [
+          "const void *",
+          "const void *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 431,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "<indirect>"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__bsearch"
+    ]
+  },
+  {
+    "key": "src/util.c::git__strcmp_cb",
+    "file": "src/util.c",
+    "name": "git__strcmp_cb",
+    "static": false,
+    "signature": "int (const void *, const void *)",
+    "begin": 8119,
+    "end": 8274,
+    "body_begin": 8168,
+    "body_end": 8274,
+    "first_line": 454,
+    "last_line": 460,
+    "source": "int git__strcmp_cb(const void *a, const void *b)\n{\n\tconst char *stra = (const char *)a;\n\tconst char *strb = (const char *)b;\n\n\treturn strcmp(stra, strb);\n}",
+    "calls": [
+      "strcmp"
+    ],
+    "condition_dependencies": [],
+    "return_dependencies": [
+      "strcmp"
+    ],
+    "writes": [],
+    "call_sites": [
+      {
+        "callee": "strcmp",
+        "offset": 8253,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 459,
+        "return_affects_condition": false
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "strcmp"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__strcmp_cb"
+    ]
+  },
+  {
+    "key": "src/util.c::git__parse_bool",
+    "file": "src/util.c",
+    "name": "git__parse_bool",
+    "static": false,
+    "signature": "int (int *, const char *)",
+    "begin": 8276,
+    "end": 8663,
+    "body_begin": 8325,
+    "body_end": 8663,
+    "first_line": 462,
+    "last_line": 481,
+    "source": "int git__parse_bool(int *out, const char *value)\n{\n\t/* A missing value means true */\n\tif (value == NULL ||\n\t\t!strcasecmp(value, \"true\") ||\n\t\t!strcasecmp(value, \"yes\") ||\n\t\t!strcasecmp(value, \"on\")) {\n\t\t*out = 1;\n\t\treturn 0;\n\t}\n\tif (!strcasecmp(value, \"false\") ||\n\t\t!strcasecmp(value, \"no\") ||\n\t\t!strcasecmp(value, \"off\") ||\n\t\tvalue[0] == '\\0') {\n\t\t*out = 0;\n\t\treturn 0;\n\t}\n\n\treturn -1;\n}",
+    "calls": [
+      "strcasecmp"
+    ],
+    "condition_dependencies": [
+      "strcasecmp"
+    ],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 8478,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 8624,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [
+      {
+        "callee": "strcasecmp",
+        "offset": 8386,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 466,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcasecmp",
+        "offset": 8418,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 467,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcasecmp",
+        "offset": 8449,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 468,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcasecmp",
+        "offset": 8509,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 472,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcasecmp",
+        "offset": 8542,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 473,
+        "return_affects_condition": true
+      },
+      {
+        "callee": "strcasecmp",
+        "offset": 8572,
+        "argument_types": [
+          "const char *",
+          "const char *"
+        ],
+        "pointer_arguments_may_write": false,
+        "line": 474,
+        "return_affects_condition": true
+      }
+    ],
+    "leaf": false,
+    "edges": [],
+    "external_calls": [
+      "strcasecmp"
+    ],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": false,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__parse_bool"
+    ]
+  },
+  {
+    "key": "src/util.c::git__unescape",
+    "file": "src/util.c",
+    "name": "git__unescape",
+    "static": false,
+    "signature": "size_t (char *)",
+    "begin": 8665,
+    "end": 8960,
+    "body_begin": 8697,
+    "body_end": 8960,
+    "first_line": 483,
+    "last_line": 499,
+    "source": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+    "calls": [],
+    "condition_dependencies": [],
+    "return_dependencies": [],
+    "writes": [
+      {
+        "offset": 8881,
+        "memory": true,
+        "global_state": false
+      },
+      {
+        "offset": 8921,
+        "memory": true,
+        "global_state": false
+      }
+    ],
+    "call_sites": [],
+    "leaf": true,
+    "edges": [],
+    "external_calls": [],
+    "condition_edges": [],
+    "changed": false,
+    "reachable": true,
+    "relevant_reasons": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ],
+    "protected": false,
+    "subtree": [
+      "src/util.c::git__unescape"
+    ]
+  }
+]

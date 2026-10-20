@@ -1,0 +1,34 @@
+[
+  {
+    "key": "dependency.c::classify",
+    "adopted": true,
+    "probe": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=klee",
+        "--max-memory=2048",
+        "--only-output-states-covering-new",
+        "--max-tests=128",
+        "--max-time=5s",
+        "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/candidate-probe-0",
+        "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/build/candidate-0/program.bc"
+      ],
+      "seconds": 0.24401589199999307,
+      "exit_code": 0,
+      "watchdog_timeout": false,
+      "log": "logs/candidate-probe-0",
+      "directory": "/mnt/d/klee_ODAllm/evidence/generic-demo-wrapper04/klee/candidate-probe-0",
+      "counts": {
+        "completed paths": 3,
+        "partially completed paths": 0,
+        "generated tests": 3
+      },
+      "time_limit_reached": false,
+      "errors": [],
+      "unresolved_declarations": [],
+      "external_calls": []
+    },
+    "validation_tests": 5,
+    "check": "bounded native observation comparison, not equivalence proof"
+  }
+]

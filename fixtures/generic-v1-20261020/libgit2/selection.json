@@ -1,0 +1,40 @@
+[
+  {
+    "key": "src/util.c::git__unescape",
+    "leaf": true,
+    "request_llm": false,
+    "reason": "no measured whole-driver pressure/impact",
+    "real_probe_seconds": 1.9970592880000027,
+    "prefix_stop_probe": {
+      "command": [
+        "/snap/bin/klee",
+        "--libc=klee",
+        "--max-memory=2048",
+        "--only-output-states-covering-new",
+        "--max-tests=128",
+        "--max-time=5s",
+        "--output-dir=/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/stop-probe-0",
+        "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/build/stop-0/program.bc"
+      ],
+      "seconds": 0.26636079700000437,
+      "exit_code": 0,
+      "watchdog_timeout": false,
+      "log": "logs/stop-probe-0",
+      "directory": "/mnt/d/klee_ODAllm/evidence/generic-libgit-run01/klee/stop-probe-0",
+      "counts": {
+        "completed paths": 0,
+        "partially completed paths": 1,
+        "generated tests": 0
+      },
+      "time_limit_reached": false,
+      "errors": [],
+      "unresolved_declarations": [],
+      "external_calls": []
+    },
+    "seconds_difference": 1.7306984909999983,
+    "path_difference": 54,
+    "relevance": [
+      "syntactic memory/global write in function or its dependency subtree"
+    ]
+  }
+]

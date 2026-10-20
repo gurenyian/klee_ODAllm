@@ -2,7 +2,22 @@
 
 本项目研究：在有限测试预算内，用 LLM 为昂贵的仓库内部依赖生成摘要，辅助 KLEE 探索新 commit 的修改区域，再用真实依赖回放生成输入，测量修改区域覆盖率和总成本。
 
-**当前状态：已跑通 libgit2 的离线实验和单案例复现；尚未证明覆盖率提高。** 三个先导案例中，基线与策略的所选修改行覆盖率相同；计入模型与验证开销后总计费耗时增加。这些是流程证据与负面结果，不是方法有效性的最终结论。
+**当前状态：已有可配置的简单 C Commit 测试初版，以及原有 libgit2 固定案例复现。** 新入口接收仓库、commit、目标函数、源文件/编译参数和用户驱动，自动分析控制/内存写入相关依赖、探测成本、请求与检查 LLM 摘要，再运行两组 KLEE 和真实覆盖回放。尚未证明在真实项目评估集上提高覆盖率；原三个先导案例的修改行覆盖率相同，总计费耗时增加。
+
+## 通用初版入口
+
+完整配置、驱动规范、依赖筛选及局限见 **[通用 Commit 运行指南](docs/generic-runner.md)**。
+
+```bash
+# 已配置 README 所列 LLVM/KLEE 环境及模型环境变量后
+python3 oda_commit.py run --config /path/to/experiment.json --output evidence/new-run
+
+# 用独立的简单 C Git 仓库验证完整流程
+python3 examples/simple_commit/create_demo.py --directory evidence/demo-project
+python3 oda_commit.py run --config evidence/demo-project.json --output evidence/demo-run
+```
+
+Windows + WSL 可运行 `run_commit.ps1 -Config <配置文件> -Output <新输出目录>`，模型请求在 Windows 侧进行。真实 libgit2 示例配置为 `examples/libgit2_unescape/experiment.json`。这里的自动化从用户提供合法驱动和构建参数开始，不包含为任意复杂项目自动生成初始化。
 
 ## 1. 已实现什么
 
@@ -14,7 +29,7 @@
 - 两组 KLEE 生成输入，完整真实 libgit2 原生回放，LLVM 统计修改行与目标函数覆盖。
 - 单案例固定候选复现：可复用历史模型输出，也可重新请求模型；两种模式分别记录来源和成本。
 
-当前不是通用 commit 扫描器，也没有修改 KLEE 做运行时 `ExecutionState` 摘要注入。输入域和目标切片目前由实验设计固定；AST 清单不等于完整影响/别名分析。
+以下历史实验入口仍使用固定案例和输入域；新通用初版扫描用户列出的 C 翻译单元。两个入口都没有修改 KLEE 做运行时 `ExecutionState` 摘要注入，AST 清单也不等于完整影响/别名分析。
 
 ## 2. 整体流程
 
@@ -43,6 +58,11 @@ flowchart TD
 
 ```text
 commit_policy_experiment.py   三个固定 commit 的选择、模型、检查与覆盖流程
+oda_commit.py                通用简单 C commit 的自动依赖/摘要/两组覆盖入口
+run_commit.ps1               通用入口的 Windows + WSL 运行器
+include/oda_harness.h         用户驱动的原生观察接口
+examples/                    独立 Git 仓库创建器和真实 libgit2 配置/驱动
+docs/generic-runner.md        通用初版使用说明与适用边界
 reproduce_int64.py            推荐的单案例分阶段入口
 run_int64.ps1                Windows + WSL 一键运行器
 source_cache.py              按固定 SHA 下载/校验源码，缓存不提交 Git
@@ -254,7 +274,8 @@ python commit_policy_experiment.py record
 
 ## 11. 未完成任务
 
-- [ ] 从任意新 commit 自动定位目标、建立递归依赖/宏/间接调用清单，保护依赖子树中的受测修改。
+- [x] 简单 C 初版：指定目标和构建输入，自动建立递归直接调用清单、局部条件数据流/内存写入标记、依赖子树保护，运行两组测试及真实覆盖回放。见通用运行指南。
+- [ ] 扩展复杂项目构建、自动定位目标、宏/间接调用/别名分析和更精确成本归因；当前不是任意仓库的无配置测试工具。
 - [ ] 从真实调用者、原测试 fixture/API 序列建立合法驱动；自动提取字段关联、指针/资源和跨调用前提。
 - [ ] 改造 KLEE：在真实调用点采集路径条件与内存上下文，在线触发模型，并检查当前状态是否满足摘要适用条件。
 - [ ] 为调用内部超限保留入口状态，支持安全回退/重试；不能在部分副作用已发生后直接覆盖整函数摘要。
