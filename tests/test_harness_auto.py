@@ -48,7 +48,7 @@ class HarnessContractTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, 'Forbidden'):
                 check_candidate(value, CONTEXT)
 
-    def test_repair_cannot_narrow_input_or_remove_observations(self):
+    def test_validated_policy_cannot_change_input_or_observations(self):
         value = candidate()
         frozen = check_candidate(value, CONTEXT)
         for field, text in [('input_code', 'input = oda_input[0] & 1u;'),
@@ -141,8 +141,8 @@ class HarnessPipelineTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def install_fixture(self, value):
-        builder = self.builder
+    def install_fixture(self, value, builder=None):
+        builder = builder or self.builder
         attempt = builder.state['attempts'] + 1
         directory = builder.out / 'attempts' / str(attempt)
         raw, prompt = json.dumps(value), 'TEST FIXTURE: not a model request'
@@ -164,11 +164,13 @@ class HarnessPipelineTests(unittest.TestCase):
         self.install_fixture(value)
         self.assertEqual(builder.validate(), 2)
         self.assertEqual(builder.state['stage'], 'needs_repair')
+        self.assertNotIn('frozen_policy', builder.state)
         self.assertTrue(builder.state['feedback']['recent_stderr'])
         self.assertFalse((builder.out / 'generated-experiment.json').exists())
         self.install_fixture(candidate())
         self.assertEqual(builder.validate(), 0)
         result = load(builder.out / 'summary.json')
+        self.assertEqual(builder.state['frozen_policy'], check_candidate(candidate(), context))
         self.assertGreater(result['validation']['concrete_inputs'], 0)
         self.assertTrue(result['validation']['coverage']['all_dependencies_real'])
         config = load(builder.out / 'generated-experiment.json')
@@ -182,6 +184,60 @@ class HarnessPipelineTests(unittest.TestCase):
                 builder.context()
         finally:
             (builder.out / 'context.json').write_bytes(saved_context)
+
+    def make_builder(self, name, manifest=None):
+        root = Path(self.temp.name)
+        config = load(manifest or self.manifest)
+        config['harness_options']['max_input_bytes'] = 8
+        config_path = root / (name + '.json')
+        save(config_path, config)
+        builder = HarnessBuilder(root / name)
+        builder.prepare(config_path, {})
+        return builder
+
+    def test_runtime_out_of_bounds_mapping_is_repairable_before_freeze(self):
+        builder = self.make_builder('runtime-repair')
+        value = candidate()
+        value['setup_code'] = 'unsigned input; int result; unsigned n, i; unsigned char payload[8] = {0};'
+        value['input_code'] = '''n = oda_input[0] % 9u;
+for (i = 0; i < n; ++i) payload[i] = oda_input[1 + i];
+input = payload[0] & 15u;'''
+        self.install_fixture(value, builder)
+        self.assertEqual(builder.validate(), 2)
+        self.assertNotIn('frozen_policy', builder.state)
+        feedback = builder.state['feedback']
+        self.assertIn('out of bound', feedback['klee_errors'][0]['text'])
+        self.assertTrue(feedback['klee_errors'][0]['input_objects'])
+        self.assertIn('oda_input[1 + i]', feedback['numbered_harness'])
+        self.assertFalse(feedback['automatic_repair_stopped_for_real_source_error'])
+        value['input_code'] = '''for (i = 0; i < 8; ++i) payload[i] = oda_input[i];
+input = payload[0] & 15u;'''
+        self.install_fixture(value, builder)
+        self.assertEqual(builder.validate(), 0)
+        self.assertEqual(builder.state['frozen_policy']['input_code'], value['input_code'])
+        self.assertTrue(builder.state['validation']['coverage']['all_dependencies_real'])
+
+    def test_error_in_real_target_stops_automatic_mapping_repairs(self):
+        root = Path(self.temp.name)
+        manifest = create(root / 'target-error-project', 90)
+        config = load(manifest)
+        repo = Path(config['repo'])
+        path = repo / 'target.c'
+        path.write_text(path.read_text().replace('    int discarded',
+            '    if (input == 0) { volatile int *p = 0; return *p; }\n    int discarded'))
+        subprocess.check_call(['git', '-C', str(repo), 'add', 'target.c'])
+        subprocess.check_call(['git', '-C', str(repo), 'commit', '-qm', 'Controlled real-source failure fixture'])
+        config.update(commit=subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip(),
+            harness='auto', max_candidates=0, input_contract=None,
+            harness_options=dict(max_input_bytes=8, max_attempts=3, budget_seconds=60, probe_seconds=2))
+        save(manifest, config)
+        builder = self.make_builder('target-error', manifest)
+        self.install_fixture(candidate(), builder)
+        self.assertEqual(builder.validate(), 1)
+        self.assertEqual(builder.state['stage'], 'failed')
+        self.assertTrue(builder.state['feedback']['automatic_repair_stopped_for_real_source_error'])
+        self.assertIn('target.c', builder.state['feedback']['klee_errors'][0]['text'])
+        self.assertFalse((builder.out / 'generated-experiment.json').exists())
 
     def test_budget_and_attempt_limits_prevent_new_requests(self):
         builder = HarnessBuilder(self.builder.out.parent / 'limits')

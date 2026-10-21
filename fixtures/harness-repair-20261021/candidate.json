@@ -1,0 +1,37 @@
+{
+  "includes": [
+    "stddef.h",
+    "string.h",
+    "buffer.h",
+    "buf_text.h"
+  ],
+  "setup_code": "git_buf buf;\nchar storage[9];\nsize_t i;",
+  "input_code": "for (i = 0; i < 8; i++)\n    storage[i] = (char)oda_input[i];\nstorage[8] = '\\0';\nbuf.ptr = storage;\nbuf.size = strlen(storage);\nbuf.asize = 9;",
+  "call_code": "git_buf_text_unescape(&buf);",
+  "observation_code": "oda_observe(storage, 9);\noda_observe(&buf.size, sizeof(buf.size));\noda_observe(&buf.asize, sizeof(buf.asize));",
+  "cleanup_code": "",
+  "input_contract": "N=8 symbolic bytes. All 8 bytes are copied verbatim into a 9-byte stack buffer storage[0..7]; storage[8] is set to NUL, so storage is a valid NUL-terminated C string of length strlen(storage) in [0,8]. buf is a real git_buf with ptr=storage, size=strlen(storage) (consistent with the string content, matching how git_buf_sets would set it), and asize=9 (the actual capacity of storage). git_buf_text_unescape(&buf) calls git__unescape(buf->ptr) which scans storage until the NUL, removing backslashes in place and writing a NUL at the new end, then sets buf->size to the returned length. Observations: all 9 bytes of storage (the full buffer including the terminator and any tail bytes, all initialized), buf.size, and buf.asize. No length selector is introduced because the target derives its length from the NUL-terminated string itself; embedded NULs in oda_input naturally explore shorter strings. The 8-byte budget bounds the input length; it is not a claim that longer strings are invalid.",
+  "source_evidence": [
+    {
+      "file": "src/buf_text.c",
+      "quote": "void git_buf_text_unescape(git_buf *buf)\n{\n\tbuf->size = git__unescape(buf->ptr);\n}",
+      "reason": "Target signature and body: takes git_buf*, calls git__unescape on buf->ptr and stores result in buf->size."
+    },
+    {
+      "file": "src/util.c",
+      "quote": "size_t git__unescape(char *str)\n{\n\tchar *scan, *pos = str;\n\n\tfor (scan = str; *scan; pos++, scan++) {\n\t\tif (*scan == '\\\\' && *(scan + 1) != '\\0')\n\t\t\tscan++; /* skip '\\' but include next char */\n\t\tif (pos != scan)\n\t\t\t*pos = *scan;\n\t}\n\n\tif (pos != scan) {\n\t\t*pos = '\\0';\n\t}\n\n\treturn (pos - str);\n}",
+      "reason": "git__unescape requires a NUL-terminated string in buf->ptr and writes in place; confirms storage must be NUL-terminated and that buf->size is set to the unescaped length."
+    },
+    {
+      "file": "src/buffer.h",
+      "quote": "typedef struct {\n\tchar *ptr;\n\tsize_t asize, size;\n} git_buf;",
+      "reason": "git_buf layout: ptr, asize, size fields used to initialize the buffer and to observe size/asize."
+    },
+    {
+      "file": "tests-clar/core/buffer.c",
+      "quote": "static void assert_unescape(char *expected, char *to_unescape) {\n\tgit_buf buf = GIT_BUF_INIT;\n\n\tcl_git_pass(git_buf_sets(&buf, to_unescape));\n\tgit_buf_text_unescape(&buf);\n\tcl_assert_equal_s(expected, buf.ptr);\n\tcl_assert_equal_sz(strlen(expected), buf.size);\n\n\tgit_buf_free(&buf);\n}",
+      "reason": "Existing test initializes buf from a NUL-terminated string via git_buf_sets then calls git_buf_text_unescape; confirms buf.ptr is a NUL-terminated string and buf.size equals strlen of the content before the call."
+    }
+  ],
+  "unknowns": []
+}

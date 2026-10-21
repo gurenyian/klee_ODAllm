@@ -15,7 +15,7 @@ import sys
 import time
 
 from oda_commit import (ROOT, Runner, analyze_graph, call_name, changed_lines,
-                        default_config, digest, extract_functions, load, save, walk)
+                        default_config, digest, extract_functions, load, read_ktest, save, walk)
 
 
 SECTIONS = ('setup_code', 'input_code', 'call_code', 'observation_code', 'cleanup_code')
@@ -303,6 +303,12 @@ Use oda_input in input_code, never setup_code. Declare storage in setup_code;
 ALL copies from oda_input and dependent initialization go in input_code.
 Every byte is 0..255. Prefer
 stack buffers; a C string needs explicit termination and consistent length.
+All oda_input indexes must be strictly below N. If M bytes select metadata,
+only N-M bytes remain as payload: never read N payload bytes starting at M.
+For strings, prefer copying all N bytes to an initialized N+1 byte buffer
+and appending NUL; embedded NULs already explore shorter strings. Do not
+introduce a length selector without a reason grounded in the requested scope.
+Initialize EVERY byte passed to oda_observe, including unused buffer tails.
 Preserve constructor/fixture requirements for handles/complex objects. Do not
 symbolize raw pointers/entire resource objects or rely on structure padding.
 Observe mutable structures by initialized fields and pointed-to data, not
@@ -317,6 +323,7 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             prompt += '\nPREVIOUS_CANDIDATE:\n' + json.dumps(previous, ensure_ascii=False)
             prompt += '\nVALIDATION_FEEDBACK:\n' + json.dumps(self.state['feedback'], ensure_ascii=False)
             prompt += '\nAddress EVERY validation error. Do not repeat an unchanged rejected candidate. If necessary context is still missing, retain unknowns and fail explicitly.\n'
+            prompt += '\nThe previous candidate FAILED validation and its mapping is provisional. Repair initialization/indexing and update the input_contract accurately, while preserving requested_scope, the same raw byte budget, real target call and necessary observations. Do not add assumptions, constants or narrower input bounds to hide errors.\n'
         if self.state.get('frozen_policy'):
             prompt += '\nFROZEN_POLICY: Copy these fields EXACTLY; only fix setup/includes/cleanup.\n' + json.dumps(self.state['frozen_policy'], ensure_ascii=False)
         cfg = load_llm_config_from_env()
@@ -370,8 +377,6 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             self.runner.verify_inputs()
             tree = self.runner.ast(self.out / 'harness.c', 'harness-ast-' + str(self.state['attempts']))
             check_ast(tree, self.out / 'harness.c', self.runner.config['target'], set(context['available_function_names']))
-            self.state['frozen_policy'] = policy
-            self.runner.checkpoint()
             label = 'harness-' + str(self.state['attempts'])
             bc = self.runner.build({}, label)
             native = self.runner.build({}, label + '-native', native=True)
@@ -394,6 +399,7 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
             self.state['seconds'] = original_seconds + time.monotonic() - start
             if self.state['seconds'] >= self.state['options']['budget_seconds']:
                 raise TimeoutError('Harness generation budget exhausted after validation')
+            self.state['frozen_policy'] = policy
             cfg = dict(self.runner.config)
             cfg.update(harness=str(self.out / 'harness.c'), input_contract=candidate['input_contract'])
             record = dict(seconds=self.state['seconds'], evidence_directory=str(self.out), commit=self.state['commit'],
@@ -420,8 +426,31 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
                 if text:
                     stderr.append(dict(log=path.name, text=text))
             feedback = dict(error_type=type(exc).__name__, reason=str(exc), recent_stderr=stderr)
+            errors = []
+            real_source_error = False
+            for path in sorted((self.out / 'klee' / ('harness-' + str(self.state['attempts']) + '-probe')).glob('*.err')):
+                detail = path.read_text(errors='replace')[:5000]
+                file_match = re.search(r'^File:\s*(.+)$', detail, re.M)
+                error_file = file_match[1].strip() if file_match else None
+                # A failure in repository code is not permission to change inputs
+                # until that failure disappears. Preserve it for investigation.
+                if not error_file or Path(error_file).name != 'harness.c':
+                    real_source_error = True
+                if len(errors) >= 3:
+                    continue
+                test = path.with_name(path.name.split('.')[0] + '.ktest')
+                objects = [dict(name=name, bytes=len(value)//2, hex_prefix=value[:1024])
+                           for name, value in read_ktest(test)][:16] if test.exists() else []
+                errors.append(dict(log=str(path.relative_to(self.out)), text=detail, input_objects=objects))
+            if errors:
+                feedback['klee_errors'] = errors
+                source = directory / 'harness.c'
+                if source.exists():
+                    feedback['numbered_harness'] = '\n'.join(f'{i}: {line}' for i, line in enumerate(
+                        source.read_text(encoding='utf-8').splitlines(), 1))[:16000]
+            feedback['automatic_repair_stopped_for_real_source_error'] = real_source_error
             save(directory / 'validation.json', dict(status='rejected', **feedback))
-            again = self.state['attempts'] < self.state['options']['max_attempts'] and self.remaining() >= 5
+            again = not real_source_error and self.state['attempts'] < self.state['options']['max_attempts'] and self.remaining() >= 5
             self.state.update(stage='needs_repair' if again else 'failed', feedback=feedback)
             self.runner.checkpoint()
             print('Harness rejected:', str(exc), '| repair:', again, flush=True)
