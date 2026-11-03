@@ -1,0 +1,5 @@
+{
+  "max_parameters": 16,
+  "max_pointer_bytes": 512,
+  "max_total_bytes": 2048
+}

@@ -1,0 +1,666 @@
+diff --git a/include/klee/Module/InstructionInfoTable.h b/include/klee/Module/InstructionInfoTable.h
+index 3ba9528..a30a35f 100644
+--- a/include/klee/Module/InstructionInfoTable.h
++++ b/include/klee/Module/InstructionInfoTable.h
+@@ -74,6 +74,8 @@ namespace klee {
+   public:
+     explicit InstructionInfoTable(const llvm::Module &m);
+ 
++    void addOnlineFunction(const llvm::Function &function);
++
+     unsigned getMaxID() const;
+     const InstructionInfo &getInfo(const llvm::Instruction &) const;
+     const FunctionInfo &getFunctionInfo(const llvm::Function &) const;
+diff --git a/include/klee/Module/KModule.h b/include/klee/Module/KModule.h
+index e2dc71d..da312bc 100644
+--- a/include/klee/Module/KModule.h
++++ b/include/klee/Module/KModule.h
+@@ -137,6 +137,8 @@ namespace klee {
+     // FIXME: ihandler should not be here
+     void manifest(InterpreterHandler *ih, bool forceSourceOutput);
+ 
++    KFunction *addOnlineFunction(llvm::Function *function);
++
+     /// Link the provided modules together as one KLEE module.
+     ///
+     /// If the entry point is empty, all modules are linked together.
+diff --git a/include/klee/Statistics/Statistics.h b/include/klee/Statistics/Statistics.h
+index 158459c..4d152ee 100644
+--- a/include/klee/Statistics/Statistics.h
++++ b/include/klee/Statistics/Statistics.h
+@@ -43,6 +43,7 @@ namespace klee {
+     std::vector<Statistic*> stats;
+     uint64_t *globalStats;
+     uint64_t *indexedStats;
++    unsigned indexedCapacity;
+     StatisticRecord *contextStats;
+     unsigned index;
+ 
+diff --git a/lib/Basic/Statistics.cpp b/lib/Basic/Statistics.cpp
+index 809656e..38de4f6 100644
+--- a/lib/Basic/Statistics.cpp
++++ b/lib/Basic/Statistics.cpp
+@@ -17,6 +17,7 @@ StatisticManager::StatisticManager()
+   : enabled(true),
+     globalStats(0),
+     indexedStats(0),
++    indexedCapacity(0),
+     contextStats(0),
+     index(0) {
+ }
+@@ -27,9 +28,16 @@ StatisticManager::~StatisticManager() {
+ }
+ 
+ void StatisticManager::useIndexedStats(unsigned totalIndices) {  
++  if (indexedCapacity >= totalIndices)
++    return;
++  auto *expanded = new uint64_t[totalIndices * stats.size()];
++  memset(expanded, 0, sizeof(*expanded) * totalIndices * stats.size());
++  if (indexedStats)
++    memcpy(expanded, indexedStats,
++           sizeof(*expanded) * indexedCapacity * stats.size());
+   delete[] indexedStats;
+-  indexedStats = new uint64_t[totalIndices * stats.size()];
+-  memset(indexedStats, 0, sizeof(*indexedStats) * totalIndices * stats.size());
++  indexedStats = expanded;
++  indexedCapacity = totalIndices;
+ }
+ 
+ void StatisticManager::registerStatistic(Statistic &s) {
+diff --git a/lib/Core/Executor.cpp b/lib/Core/Executor.cpp
+index 54797bf..5ccefe9 100644
+--- a/lib/Core/Executor.cpp
++++ b/lib/Core/Executor.cpp
+@@ -21,6 +21,7 @@
+ #include "ImpliedValue.h"
+ #include "Memory.h"
+ #include "MemoryManager.h"
++#include "../Module/Passes.h"
+ #include "Searcher.h"
+ #include "SeedInfo.h"
+ #include "SpecialFunctionHandler.h"
+@@ -58,6 +59,7 @@
+ 
+ #include "llvm/ADT/SmallPtrSet.h"
+ #include "llvm/ADT/StringExtras.h"
++#include "llvm/Bitcode/BitcodeReader.h"
+ #include "llvm/IR/Attributes.h"
+ #include "llvm/IR/BasicBlock.h"
+ #include "llvm/IR/Constants.h"
+@@ -69,6 +71,8 @@
+ #include "llvm/IR/LLVMContext.h"
+ #include "llvm/IR/Module.h"
+ #include "llvm/IR/Operator.h"
++#include "llvm/IR/Verifier.h"
++#include "llvm/Transforms/Utils/Cloning.h"
+ #if LLVM_VERSION_CODE >= LLVM_VERSION(15, 0)
+ #include "llvm/IR/GetElementPtrTypeIterator.h"
+ #endif
+@@ -76,6 +80,7 @@
+ #include "llvm/Support/ErrorHandling.h"
+ #include "llvm/Support/FileSystem.h"
+ #include "llvm/Support/Path.h"
++#include "llvm/Support/MemoryBuffer.h"
+ #include "llvm/Support/Process.h"
+ #include "llvm/Support/TypeSize.h"
+ #include "llvm/Support/raw_ostream.h"
+@@ -96,6 +101,7 @@
+ #include <sys/mman.h>
+ #include <sys/resource.h>
+ #include <vector>
++#include <functional>
+ 
+ using namespace llvm;
+ using namespace klee;
+@@ -1706,6 +1712,167 @@ ref<klee::ConstantExpr> Executor::getEhTypeidFor(ref<Expr> type_info) {
+   return res;
+ }
+ 
++static llvm::cl::opt<bool> OnlineGenericABI(
++    "oda-online-generic-abi", llvm::cl::init(false),
++    llvm::cl::desc("Enable ODA signature-driven online ABI version 1"),
++    llvm::cl::cat(ExtCallsCat));
++
++static bool sameOnlineAggregateLayout(Type *actual, Type *expected,
++                                      const DataLayout &layout) {
++  if (actual == expected)
++    return true;
++  if (actual->isPointerTy() && expected->isPointerTy())
++    return actual->getPointerAddressSpace() == expected->getPointerAddressSpace();
++  if (auto *actualArray = dyn_cast<ArrayType>(actual)) {
++    auto *expectedArray = dyn_cast<ArrayType>(expected);
++    return expectedArray &&
++           actualArray->getNumElements() == expectedArray->getNumElements() &&
++           sameOnlineAggregateLayout(actualArray->getElementType(),
++                                     expectedArray->getElementType(), layout);
++  }
++  if (auto *actualStruct = dyn_cast<StructType>(actual)) {
++    auto *expectedStruct = dyn_cast<StructType>(expected);
++    if (!expectedStruct || !actualStruct->isSized() ||
++        !expectedStruct->isSized() ||
++        actualStruct->isPacked() != expectedStruct->isPacked() ||
++        actualStruct->getNumElements() != expectedStruct->getNumElements() ||
++        layout.getTypeAllocSize(actualStruct) !=
++            layout.getTypeAllocSize(expectedStruct))
++      return false;
++    auto *actualFields = layout.getStructLayout(actualStruct);
++    auto *expectedFields = layout.getStructLayout(expectedStruct);
++    for (unsigned index = 0; index < actualStruct->getNumElements(); ++index)
++      if (actualFields->getElementOffset(index) !=
++              expectedFields->getElementOffset(index) ||
++          !sameOnlineAggregateLayout(actualStruct->getElementType(index),
++                                     expectedStruct->getElementType(index), layout))
++        return false;
++    return true;
++  }
++  return actual->isIntegerTy() && expected->isIntegerTy() &&
++         actual->getIntegerBitWidth() == expected->getIntegerBitWidth();
++}
++
++llvm::Function *Executor::loadOnlineStub(const std::string &path,
++                                         const std::string &name,
++                                         KInstruction *target,
++                                         const std::vector<ref<Expr>> &arguments) {
++  auto *call = dyn_cast<CallBase>(target->inst);
++  if (!call || arguments.size() < 2 ||
++      call->getFunctionType()->getNumParams() != arguments.size())
++    return nullptr;
++  auto compatible = [&](Function *function) {
++    if (function->isDeclaration() || function->isVarArg() ||
++        function->getReturnType() != call->getType() ||
++        function->getCallingConv() != call->getCallingConv() ||
++        function->arg_size() != arguments.size() - 2)
++      return false;
++    unsigned index = 1;
++    for (const auto &formal : function->args()) {
++      Type *actual = formal.getType();
++      Type *expected = call->getFunctionType()->getParamType(index);
++      bool sameType = actual == expected;
++      if (!sameType && actual->isPointerTy() && expected->isPointerTy() &&
++          actual->getPointerAddressSpace() == expected->getPointerAddressSpace()) {
++        auto *actualStruct = dyn_cast<StructType>(actual->getPointerElementType());
++        auto *expectedStruct = dyn_cast<StructType>(expected->getPointerElementType());
++        sameType = actualStruct && expectedStruct && actualStruct->isSized() &&
++                   expectedStruct->isSized() &&
++                   sameOnlineAggregateLayout(actualStruct, expectedStruct,
++                                             kmodule->module->getDataLayout());
++      }
++      if (!sameType || getWidthForLLVMType(actual) != arguments[index]->getWidth())
++        return false;
++      ++index;
++    }
++    return true;
++  };
++  if (auto *existing = kmodule->module->getFunction(name))
++    return compatible(existing) ? existing : nullptr;
++  auto file = MemoryBuffer::getFile(path);
++  if (!file)
++    return nullptr;
++  auto parsed = parseBitcodeFile((*file)->getMemBufferRef(),
++                                 kmodule->module->getContext());
++  if (!parsed) {
++    consumeError(parsed.takeError());
++    return nullptr;
++  }
++  std::unique_ptr<Module> candidate = std::move(*parsed);
++  IntrinsicCleanerPass cleaner(candidate->getDataLayout());
++  cleaner.runOnModule(*candidate);
++  Function *function = candidate->getFunction(name);
++  if (!function || !compatible(function) ||
++      candidate->getDataLayoutStr() != kmodule->module->getDataLayoutStr() ||
++      !candidate->global_empty() || !candidate->alias_empty())
++    return nullptr;
++  for (const auto &other : *candidate)
++    if (&other != function && !other.isDeclaration())
++      return nullptr;
++  for (const auto &block : *function)
++    for (const auto &instruction : block)
++      if (auto *called = dyn_cast<CallBase>(&instruction)) {
++        auto *callee = called->getCalledFunction();
++        if (!callee || !callee->isDeclaration())
++          return nullptr;
++        switch (callee->getIntrinsicID()) {
++        case Intrinsic::abs:
++        case Intrinsic::fshl:
++        case Intrinsic::fshr:
++        case Intrinsic::smax:
++        case Intrinsic::smin:
++        case Intrinsic::umax:
++        case Intrinsic::umin:
++          break;
++        default:
++          return nullptr;
++        }
++      }
++  if (verifyModule(*candidate, &errs()))
++    return nullptr;
++  for (auto &callee : *candidate)
++    if (callee.isDeclaration() && !callee.use_empty())
++      if (auto *mapped = kmodule->module->getFunction(callee.getName()))
++        if (mapped->getFunctionType() != callee.getFunctionType())
++          return nullptr;
++  Function *loaded = Function::Create(function->getFunctionType(),
++                                      GlobalValue::ExternalLinkage, name,
++                                      kmodule->module.get());
++  loaded->setCallingConv(function->getCallingConv());
++  loaded->setAttributes(function->getAttributes());
++  ValueToValueMapTy values;
++  for (auto &callee : *candidate)
++    if (callee.isDeclaration() && !callee.use_empty()) {
++      auto *mapped = kmodule->module->getFunction(callee.getName());
++      if (!mapped)
++        mapped = Function::Create(callee.getFunctionType(),
++                                  GlobalValue::ExternalLinkage,
++                                  callee.getName(), kmodule->module.get());
++      values[&callee] = mapped;
++    }
++  auto destination = loaded->arg_begin();
++  for (auto &source : function->args())
++    values[&source] = &*destination++;
++  SmallVector<ReturnInst *, 8> returns;
++  CloneFunctionInto(loaded, function, values,
++                    CloneFunctionChangeType::DifferentModule, returns);
++  function = loaded;
++  unsigned previousConstants = kmodule->constants.size();
++  KFunction *shadow = kmodule->addOnlineFunction(function);
++  if (StatsTracker::useStatistics() || userSearcherRequiresMD2U())
++    theStatisticManager->useIndexedStats(kmodule->infos->getMaxID());
++  for (unsigned index = 0; index < shadow->numInstructions; ++index)
++    bindInstructionConstants(shadow->instructions[index]);
++  auto table = std::unique_ptr<Cell[]>(new Cell[kmodule->constants.size()]);
++  for (unsigned index = 0; index < previousConstants; ++index)
++    table[index] = kmodule->constantTable[index];
++  for (unsigned index = previousConstants; index < kmodule->constants.size(); ++index)
++    table[index].value = evalConstant(kmodule->constants[index]);
++  kmodule->constantTable = std::move(table);
++  klee_message("online C stub loaded: %s", name.c_str());
++  return function;
++}
++
+ void Executor::executeCall(ExecutionState &state, KInstruction *ki, Function *f,
+                            std::vector<ref<Expr>> &arguments) {
+   Instruction *i = ki->inst;
+@@ -3987,6 +4154,319 @@ static std::set<std::string> okExternals(okExternalsList,
+ void Executor::callExternalFunction(ExecutionState &state, KInstruction *target,
+                                     KCallable *callable,
+                                     std::vector<ref<Expr>> &arguments) {
++  if (callable->getName().startswith("oda_online_generic_context_")) {
++    if (!OnlineGenericABI) {
++      terminateStateOnUserError(state, "ODA generic ABI requires --oda-online-generic-abi");
++      return;
++    }
++    auto *call = dyn_cast<CallBase>(target->inst);
++    if (!call || arguments.size() < 2 || arguments.size() > 34 ||
++        call->getFunctionType()->getNumParams() != arguments.size() ||
++        !call->getType()->isIntegerTy(64)) {
++      terminateStateOnUserError(state, "Invalid ODA generic context signature");
++      return;
++    }
++    auto *perPointer = dyn_cast<ConstantExpr>(arguments[0]);
++    auto *totalLimit = dyn_cast<ConstantExpr>(arguments[1]);
++    if (!perPointer || !totalLimit || !perPointer->getZExtValue() ||
++        perPointer->getZExtValue() > 4096 || !totalLimit->getZExtValue() ||
++        totalLimit->getZExtValue() > 16384) {
++      terminateStateOnUserError(state, "Invalid ODA generic context limits");
++      return;
++    }
++    static uint64_t genericSequence = 0;
++    uint64_t sequence = ++genericSequence;
++    std::ostringstream context;
++    context << "export_sequence: " << sequence << '\n'
++            << "state_id: " << state.getID() << '\n'
++            << "generic_abi_version: 1\ninput_binding: generic_arguments\n"
++            << "call_site: " << target->info->file << ':' << target->info->line << '\n'
++            << "argument_count: " << arguments.size() - 2 << '\n';
++    bool complete = true;
++    bool nestedComplete = true;
++    uint64_t totalBytes = 0;
++    unsigned nestedFields = 0;
++    const auto &layout = kmodule->module->getDataLayout();
++    for (unsigned index = 2; index < arguments.size(); ++index) {
++      std::string prefix = "argument[" + std::to_string(index - 2) + "]";
++      std::string expression;
++      llvm::raw_string_ostream expressionStream(expression);
++      expressionStream << arguments[index];
++      context << prefix << ".expr: " << expressionStream.str() << '\n';
++      auto *type = call->getFunctionType()->getParamType(index);
++      if (type->isIntegerTy() && type->getIntegerBitWidth() <= 64)
++        continue;
++      if (!type->isPointerTy()) {
++        context << prefix << ".binding: unsupported_type\n";
++        complete = false;
++        continue;
++      }
++      ref<Expr> unique = toUnique(state, arguments[index]);
++      auto *pointer = dyn_cast<ConstantExpr>(unique);
++      if (pointer && pointer->isZero()) {
++        context << prefix << ".binding: null\n";
++        continue;
++      }
++      ObjectPair resolved;
++      if (!pointer || !state.addressSpace.resolveOne(ref<ConstantExpr>(pointer), resolved)) {
++        context << prefix << ".binding: unresolved\n";
++        complete = false;
++        continue;
++      }
++      uint64_t offset = pointer->getZExtValue() - resolved.first->address;
++      if (offset > resolved.first->size) {
++        context << prefix << ".binding: invalid_offset\n";
++        complete = false;
++        continue;
++      }
++      uint64_t remaining = resolved.first->size - offset;
++      context << prefix << ".binding: object\n"
++              << prefix << ".object_id: " << resolved.first->id << '\n'
++              << prefix << ".offset: " << offset << '\n'
++              << prefix << ".remaining: " << remaining << '\n'
++              << prefix << ".readonly: " << resolved.second->readOnly << '\n';
++      if (remaining > perPointer->getZExtValue() ||
++          remaining > totalLimit->getZExtValue() - totalBytes) {
++        context << prefix << ".capture: limit_exceeded\n";
++        complete = false;
++        continue;
++      }
++      totalBytes += remaining;
++      for (uint64_t byte = 0; byte < remaining; ++byte) {
++        std::string value;
++        llvm::raw_string_ostream byteStream(value);
++        byteStream << resolved.second->read8(offset + byte);
++        context << prefix << ".byte[" << byte << "]: " << byteStream.str() << '\n';
++      }
++      Type *pointee = type->getPointerElementType();
++      if (!isa<StructType>(pointee))
++        continue;
++      std::function<void(Type *, uint64_t, const std::string &)> scanFields;
++      scanFields = [&](Type *fieldType, uint64_t fieldOffset,
++                       const std::string &fieldName) {
++        if (auto *structure = dyn_cast<StructType>(fieldType)) {
++          if (!structure->isSized()) {
++            nestedComplete = false;
++            context << fieldName << ".binding: unsized\n";
++            return;
++          }
++          auto *fields = layout.getStructLayout(structure);
++          for (unsigned position = 0; position < structure->getNumElements(); ++position)
++            scanFields(structure->getElementType(position),
++                       fieldOffset + fields->getElementOffset(position),
++                       fieldName + ".field[" + std::to_string(position) + "]");
++          return;
++        }
++        if (auto *array = dyn_cast<ArrayType>(fieldType)) {
++          if (array->getNumElements() > 16) {
++            nestedComplete = false;
++            context << fieldName << ".binding: array_limit_exceeded\n";
++            return;
++          }
++          uint64_t stride = layout.getTypeAllocSize(array->getElementType());
++          for (uint64_t position = 0; position < array->getNumElements(); ++position)
++            scanFields(array->getElementType(), fieldOffset + position * stride,
++                       fieldName + ".element[" + std::to_string(position) + "]");
++          return;
++        }
++        if (!fieldType->isPointerTy())
++          return;
++        if (++nestedFields > 16) {
++          nestedComplete = false;
++          context << fieldName << ".binding: pointer_limit_exceeded\n";
++          return;
++        }
++        uint64_t pointerBytes = layout.getPointerSize(fieldType->getPointerAddressSpace());
++        if (fieldOffset > remaining || pointerBytes > remaining - fieldOffset) {
++          nestedComplete = false;
++          context << fieldName << ".binding: outside_direct_object\n";
++          return;
++        }
++        ref<Expr> fieldValue = resolved.second->read(
++            offset + fieldOffset, static_cast<Expr::Width>(pointerBytes * 8));
++        std::string fieldExpression;
++        llvm::raw_string_ostream fieldStream(fieldExpression);
++        fieldStream << fieldValue;
++        context << fieldName << ".expr: " << fieldStream.str() << '\n';
++        ref<Expr> uniqueField = toUnique(state, fieldValue);
++        auto *fieldPointer = dyn_cast<ConstantExpr>(uniqueField);
++        if (fieldPointer && fieldPointer->isZero()) {
++          context << fieldName << ".binding: null\n";
++          return;
++        }
++        ObjectPair fieldObject;
++        if (!fieldPointer || !state.addressSpace.resolveOne(
++                                 ref<ConstantExpr>(fieldPointer), fieldObject)) {
++          nestedComplete = false;
++          context << fieldName << ".binding: unresolved\n";
++          return;
++        }
++        uint64_t fieldObjectOffset = fieldPointer->getZExtValue() - fieldObject.first->address;
++        if (fieldObjectOffset > fieldObject.first->size) {
++          nestedComplete = false;
++          context << fieldName << ".binding: invalid_offset\n";
++          return;
++        }
++        uint64_t fieldRemaining = fieldObject.first->size - fieldObjectOffset;
++        context << fieldName << ".binding: object\n"
++                << fieldName << ".object_id: " << fieldObject.first->id << '\n'
++                << fieldName << ".offset: " << fieldObjectOffset << '\n'
++                << fieldName << ".remaining: " << fieldRemaining << '\n'
++                << fieldName << ".readonly: " << fieldObject.second->readOnly << '\n';
++        if (fieldRemaining > perPointer->getZExtValue() ||
++            fieldRemaining > totalLimit->getZExtValue() - totalBytes) {
++          nestedComplete = false;
++          context << fieldName << ".capture: limit_exceeded\n";
++          return;
++        }
++        totalBytes += fieldRemaining;
++        for (uint64_t byte = 0; byte < fieldRemaining; ++byte) {
++          std::string value;
++          llvm::raw_string_ostream byteStream(value);
++          byteStream << fieldObject.second->read8(fieldObjectOffset + byte);
++          context << fieldName << ".byte[" << byte << "]: " << byteStream.str() << '\n';
++        }
++      };
++      scanFields(pointee, 0, prefix);
++    }
++    std::string constraints;
++    getConstraintLog(state, constraints, KQUERY);
++    context << "binding_complete: " << (complete ? "true" : "false") << '\n'
++            << "nested_pointer_capture_complete: "
++            << (nestedComplete ? "true" : "false") << '\n'
++            << "constraints (KQuery):\n" << constraints;
++    const char *contextPath = std::getenv("ODA_ONLINE_CONTEXT");
++    bool written = false;
++    if (contextPath && *contextPath) {
++      std::ofstream output(contextPath, std::ios::trunc);
++      output << context.str();
++      output.flush();
++      written = output.good();
++    }
++    bindLocal(target, state, ConstantExpr::create(complete && written ? sequence : 0, Expr::Int64));
++    return;
++  }
++  bool typedSummaryCall = callable->getName() == "oda_online_typed_stub_state" &&
++                          arguments.size() == 4;
++  bool scalarSummaryCall = callable->getName() == "oda_online_scalar_stub_state" &&
++                           arguments.size() == 2;
++  static uint64_t typedExportSequence = 0;
++  uint64_t currentExportSequence = (typedSummaryCall || scalarSummaryCall)
++                                       ? ++typedExportSequence : 0;
++  if (typedSummaryCall || scalarSummaryCall || ((callable->getName() == "oda_online_mask_state" ||
++       callable->getName() == "oda_online_program_state" ||
++       callable->getName() == "oda_online_stub_state") && arguments.size() == 2)) {
++    const char *contextPath = std::getenv("ODA_ONLINE_CONTEXT");
++    if (contextPath && *contextPath) {
++      std::ofstream context(contextPath, std::ios::trunc);
++      if (context) {
++        std::string constraints;
++        getConstraintLog(state, constraints, KQUERY);
++        if (typedSummaryCall || scalarSummaryCall)
++          context << "export_sequence: " << currentExportSequence << '\n';
++        context << "state_id: " << state.getID() << '\n';
++        context << "call_site: " << target->info->file << ':'
++                << target->info->line << '\n';
++        std::string argumentText;
++        llvm::raw_string_ostream argumentStream(argumentText);
++        for (const auto &argument : arguments)
++          argumentStream << argument << ' ';
++        context << "arguments: " << argumentStream.str()
++                << '\n';
++        if (scalarSummaryCall) {
++          context << "typed_formals: scalar_input\n"
++                  << "input_binding: scalar_value\n";
++        } else if (typedSummaryCall) {
++          context << "typed_formals: input_pointer input_length base\n";
++          ObjectPair inputObject;
++          auto *inputPointer = dyn_cast<ConstantExpr>(arguments[1]);
++          if (inputPointer &&
++              state.addressSpace.resolveOne(ref<ConstantExpr>(inputPointer), inputObject)) {
++            const auto *memory = inputObject.first;
++            const auto *object = inputObject.second;
++            uint64_t offset = inputPointer->getZExtValue() - memory->address;
++            size_t remaining = memory->size - offset;
++            size_t captured = std::min<size_t>(remaining, 64);
++            context << "input_binding: "
++                    << (captured == remaining ? "complete_object" : "partial_object")
++                    << "\ninput_object_remaining: " << remaining
++                    << "\ninput_bytes_captured: " << captured << '\n';
++            auto *elementWidth = dyn_cast<ConstantExpr>(arguments[3]);
++            if (elementWidth && elementWidth->getWidth() == Expr::Int32 &&
++                static_cast<int32_t>(elementWidth->getZExtValue()) < 0) {
++              uint64_t elementSize = -static_cast<int64_t>(
++                  static_cast<int32_t>(elementWidth->getZExtValue()));
++              bool within = false;
++              bool solved = false;
++              if (elementSize == 1 || elementSize == 4 || elementSize == 8) {
++                ref<Expr> bound = ConstantExpr::alloc(remaining / elementSize,
++                                                       arguments[2]->getWidth());
++                solver->setTimeout(coreSolverTimeout);
++                solved = solver->mustBeTrue(state.constraints,
++                                            UleExpr::create(arguments[2], bound),
++                                            within, state.queryMetaData);
++                solver->setTimeout(time::Span());
++              }
++              context << "input_length_within_object: "
++                      << (solved && within ? "true" : "false") << '\n';
++            }
++            for (size_t index = 0; index < captured; ++index) {
++              std::string byteText;
++              llvm::raw_string_ostream byteStream(byteText);
++              byteStream << object->read8(offset + index);
++              context << "input_byte[" << index << "]: " << byteStream.str() << '\n';
++            }
++          } else {
++            context << "input_binding: unavailable\n";
++          }
++        }
++        context << "constraints (KQuery):\n" << constraints;
++      }
++    }
++    for (size_t index = 1; index < arguments.size(); ++index)
++      arguments[index] = ConstantExpr::alloc(
++          (typedSummaryCall || scalarSummaryCall) && index == 1
++              ? currentExportSequence : 0,
++          arguments[index]->getWidth());
++  }
++  bool genericApply = callable->getName().startswith("oda_online_generic_apply_");
++  if (genericApply && !OnlineGenericABI) {
++    terminateStateOnUserError(state, "ODA generic ABI requires --oda-online-generic-abi");
++    return;
++  }
++  if ((genericApply || callable->getName() == "oda_online_compiled_stub" ||
++       callable->getName() == "oda_online_compiled_scalar_stub") &&
++      arguments.size() >= 2) {
++    auto *slot = dyn_cast<ConstantExpr>(arguments.front());
++    auto *validPointer = dyn_cast<ConstantExpr>(arguments.back());
++    const char *directory = std::getenv("ODA_ONLINE_BITCODE_DIR");
++    Function *generated = nullptr;
++    ObjectPair validObject;
++    bool validAddress = validPointer &&
++                        state.addressSpace.resolveOne(ref<ConstantExpr>(validPointer),
++                                                      validObject) &&
++                        validPointer->getZExtValue() >= validObject.first->address &&
++                        validPointer->getZExtValue() - validObject.first->address + 4 <=
++                            validObject.first->size;
++    if (validAddress && slot && slot->getZExtValue() < 64 && directory && *directory) {
++      std::string suffix = std::to_string(slot->getZExtValue());
++      generated = loadOnlineStub(std::string(directory) + "/stub-" + suffix + ".bc",
++                                 "oda_online_generated_" + suffix, target, arguments);
++    }
++    if (validAddress) {
++      ObjectState *writable = state.addressSpace.getWriteable(validObject.first,
++                                                              validObject.second);
++      writable->write(validPointer->getZExtValue() - validObject.first->address,
++                      ConstantExpr::create(generated ? 1 : 0, Expr::Int32));
++    }
++    if (generated) {
++      std::vector<ref<Expr>> actual(arguments.begin() + 1, arguments.end() - 1);
++      executeCall(state, target, generated, actual);
++    } else if (!target->inst->getType()->isVoidTy()) {
++      bindLocal(target, state, ConstantExpr::create(0, getWidthForLLVMType(target->inst->getType())));
++    }
++    return;
++  }
+   // check if specialFunctionHandler wants it
+   if (const auto *func = dyn_cast<KFunction>(callable);
+       func &&
+diff --git a/lib/Core/Executor.h b/lib/Core/Executor.h
+index 465751f..67c73e7 100644
+--- a/lib/Core/Executor.h
++++ b/lib/Core/Executor.h
+@@ -310,6 +310,11 @@ private:
+                    KInstruction *ki,
+                    llvm::Function *f,
+                    std::vector< ref<Expr> > &arguments);
++
++  llvm::Function *loadOnlineStub(const std::string &path,
++                                 const std::string &name,
++                                 KInstruction *target,
++                                 const std::vector<ref<Expr>> &arguments);
+                    
+   // do address resolution / object binding / out of bounds checking
+   // and perform the operation
+diff --git a/lib/Module/InstructionInfoTable.cpp b/lib/Module/InstructionInfoTable.cpp
+index 9b00db8..fafc9e8 100644
+--- a/lib/Module/InstructionInfoTable.cpp
++++ b/lib/Module/InstructionInfoTable.cpp
+@@ -188,6 +188,19 @@ InstructionInfoTable::InstructionInfoTable(const llvm::Module &m) {
+     item.second->id = idCounter++;
+ }
+ 
++void InstructionInfoTable::addOnlineFunction(const llvm::Function &function) {
++  auto file = std::make_unique<std::string>("<online-stub>");
++  const std::string &name = *file;
++  internedStrings.push_back(std::move(file));
++  unsigned id = getMaxID();
++  functionInfos.emplace(&function,
++                        std::make_unique<FunctionInfo>(id++, name, 0, 0));
++  for (const auto &block : function)
++    for (const auto &instruction : block)
++      infos.emplace(&instruction,
++                    std::make_unique<InstructionInfo>(id++, name, 0, 0, 0));
++}
++
+ unsigned InstructionInfoTable::getMaxID() const {
+   return infos.size() + functionInfos.size();
+ }
+diff --git a/lib/Module/KModule.cpp b/lib/Module/KModule.cpp
+index cb8b453..b270c45 100644
+--- a/lib/Module/KModule.cpp
++++ b/lib/Module/KModule.cpp
+@@ -270,6 +270,19 @@ void KModule::manifest(InterpreterHandler *ih, bool forceSourceOutput) {
+ 
+ void KModule::checkModule() { klee::checkModule(DontVerify, module.get()); }
+ 
++KFunction *KModule::addOnlineFunction(llvm::Function *function) {
++  infos->addOnlineFunction(*function);
++  auto shadow = std::make_unique<KFunction>(function, this);
++  for (unsigned index = 0; index < shadow->numInstructions; ++index) {
++    KInstruction *instruction = shadow->instructions[index];
++    instruction->info = &infos->getInfo(*instruction->inst);
++  }
++  KFunction *result = shadow.get();
++  functionMap.emplace(function, result);
++  functions.push_back(std::move(shadow));
++  return result;
++}
++
+ KConstant* KModule::getKConstant(const Constant *c) {
+   auto it = constantMap.find(c);
+   if (it != constantMap.end())

@@ -44,9 +44,10 @@ int target(int x){if(wrapper(x))return 1;return 0;}
 ''', {'test.c': [1, 3]})
         self.assertTrue(all(f['protected'] for f in result))
 
-    def test_reachable_indirect_call_rejected(self):
-        with self.assertRaisesRegex(ValueError, 'indirect'):
-            self.analyze('int target(int (*fn)(int)){return fn(2);}')
+    def test_reachable_indirect_call_is_recorded_without_rejecting_target(self):
+        functions = self.analyze('int target(int (*fn)(int)){return fn(2);}')
+        self.assertEqual(functions[0]['external_calls'], ['<indirect>'])
+        self.assertTrue(functions[0]['reachable'])
 
     def test_shared_header_change_protects_replacements(self):
         functions = self.analyze('int dep(int x){return x;} int target(int x){if(dep(x))return 1;return 0;}')
@@ -55,6 +56,21 @@ int target(int x){if(wrapper(x))return 1;return 0;}
 
     def test_diff_tracks_new_lines(self):
         self.assertEqual(changed_lines('@@ -2,1 +2,2 @@\n-old\n+new\n+line\n'), [2, 3])
+
+
+class GenericGraphTests(unittest.TestCase):
+    def test_reachable_indirect_call_does_not_abort_analysis(self):
+        functions = [dict(key='test.c::target', file='test.c', name='target', static=False,
+                          calls=['helper'], condition_dependencies=['helper'], writes=[],
+                          call_sites=[], first_line=1, last_line=1),
+                     dict(key='test.c::helper', file='test.c', name='helper', static=False,
+                          calls=['<indirect>'], condition_dependencies=[], writes=[],
+                          call_sites=[], first_line=2, last_line=2)]
+        result = analyze_graph(functions, 'test.c::target', {'test.c': [1]})
+        self.assertTrue(result[1]['reachable'])
+        self.assertEqual(result[1]['external_calls'], ['<indirect>'])
+        self.assertIn('return/control dependency (direct, local taint, or transitive callee)',
+                      result[1]['relevant_reasons'])
 
 
 if __name__ == '__main__':

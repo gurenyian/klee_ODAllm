@@ -10,8 +10,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness_auto import (HarnessBuilder, assemble, check_ast, check_candidate,
-                          parse_reply, verify_generation)
-from oda_commit import ROOT, digest, load, save
+                          changed_region_focus, parse_reply, verify_generation)
+from oda_commit import ROOT, Runner, digest, load, save
 from examples.simple_commit.create_demo import create
 
 
@@ -28,6 +28,33 @@ CONTEXT = dict(files={'project.h': dict(text='int process(unsigned input);\n')})
 
 
 class HarnessContractTests(unittest.TestCase):
+    def test_changed_region_focus_marks_only_actual_changed_lines(self):
+        target = dict(first_line=10, source='int process(void)\n{\n    /* reason */\n    if (ready)\n        return 1;\n    return 0;\n}\n')
+        focus = changed_region_focus(target, [12, 13, 40], radius=1)
+        self.assertEqual(focus['changed_lines'], [12, 13])
+        self.assertEqual(focus['actionable_lines'], [13])
+        self.assertEqual([(row['line'], row['changed']) for row in focus['excerpt']],
+                         [(11, False), (12, True), (13, True), (14, False)])
+        self.assertFalse(focus['truncated'])
+
+    def test_changed_region_focus_ignores_multiline_comments_but_not_strings(self):
+        target = dict(first_line=20, source='int process(void)\n{\n    /* note\n       continued */\n    if (name == "/* data */")\n        return 1;\n}\n')
+        focus = changed_region_focus(target, [22, 23, 24, 25])
+        self.assertEqual(focus['actionable_lines'], [24, 25])
+
+    def test_probe_external_warning_requires_explicit_opt_in(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner = Runner(temp)
+            runner.state['config'] = dict(klee='klee', libc='klee', max_tests=1)
+            runner.command = lambda *args, **kwargs: dict(
+                stdout='KLEE: WARNING ONCE: calling external: example()\n', stderr='',
+                watchdog_timeout=False, exit_code=0)
+            with self.assertRaisesRegex(RuntimeError, 'Invalid KLEE execution'):
+                runner.klee('program.bc', 'strict-probe', 1)
+            allowed = runner.klee('program.bc', 'allowed-probe', 1,
+                                  allow_external_calls=True)
+            self.assertEqual(allowed['external_calls'], ['example'])
+
     def test_unknowns_and_bad_initialization_report_all_feedback(self):
         value = candidate()
         value.update(setup_code='unsigned input = oda_input[0];', input_code='', unknowns=['missing constructor'])
@@ -157,6 +184,8 @@ class HarnessPipelineTests(unittest.TestCase):
     def test_context_repair_real_validation_and_provenance_guards(self):
         builder = self.builder
         context = builder.context()
+        self.assertTrue(context['changed_region']['changed_lines'])
+        self.assertTrue(any(row['changed'] for row in context['changed_region']['excerpt']))
         self.assertIn('project.h', context['files'])
         self.assertIn('project.h', [p for p in context['files'] if context['files'][p]['role'] == 'header_or_caller'])
         value = candidate()

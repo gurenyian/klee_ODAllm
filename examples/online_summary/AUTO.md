@@ -1,0 +1,219 @@
+# Commit-bound automatic online setup
+
+`run_auto.py` connects the existing validated LLM harness generator to the
+online compiled-C stub runner. It is not tied to a function name or commit SHA.
+
+Run inside Linux/WSL with Clang 13, the patched KLEE binary, a configured LLM,
+and a compile database generated from the **same checked-out commit**:
+
+```bash
+python3 examples/online_summary/run_auto.py \
+  --repo /path/to/pinned/repo --commit FULL_SHA \
+  --compile-commands /path/to/build/compile_commands.json \
+  --sources src/target.c src/dependency.c \
+  --target-file src/target.c --target changed_function \
+  --output evidence/new-online-run --budget 180
+```
+
+If exactly one changed function exists among the compile-database translation
+units, `--target-file` and `--target` may be omitted. Otherwise the command
+rejects ambiguity and lists the candidates. If `--sources` is omitted, the
+tool uses built object-file symbols to locate definitions, then compiles with
+the recorded flags and follows LLVM references reachable from the target to
+infer an internal source closure. Unused functions in the same translation
+unit do not pull in their dependencies; reachable global initializers and
+function-pointer targets remain included. This requires an exported target
+symbol and **all** compile-database object files to exist and not
+predate their sources; missing, stale or ambiguous objects fail closed. External libraries are not inferred:
+linker flags may be passed with repeated `--ldflag` options.
+
+The tool extracts per-translation-unit include paths, macros, forced includes,
+and language-standard flags from compile commands and remaps repository paths
+to each isolated checkout. Existing CMake-generated header directories remain
+at the pinned build tree instead; missing generated paths fail closed.
+Unsupported compiler options are rejected rather than silently discarded.
+It asks the model for a harness grounded in real source, callers and tests;
+the generated harness is compiled as GNU C11 even when a project source uses
+C90, without changing the project's per-file compilation standard.
+`harness_auto.py` validates the single target call, symbolic input flow,
+observations, KLEE probe and native replay. Only a validated harness reaches
+the online runner. Generation time is charged as shared setup to both groups.
+The automatic entrypoint records concrete external-call warnings in the KLEE
+probe rather than rejecting warning-only runs; KLEE error files, missing tests,
+invalid or nondeterministic original-code replays still reject the harness.
+The report records `automatic_harness.probe_changed_lines_hit` and
+`probe_changed_lines_total`; a valid harness may still cover zero changed lines
+in its short probe, so validity is not a changed-region coverage claim.
+
+`run_auto.py` now defaults to `--abi-mode generic`. It derives a signature from
+Clang types instead of requiring a predefined parameter tuple: integer and
+`void` returns, integer arguments and single-level pointers to primitive integer,
+void, or repository-defined aggregate types can appear in different orders and counts. Typedefs are resolved
+using the source translation unit, not Python's host widths. The original
+arguments and pointers are forwarded to a dynamically loaded, ABI-compatible
+stub; aliases still reference the original KLEE object. Unchanged helpers in
+the target translation unit are eligible, but changed functions and ancestors
+of changed code remain protected. This is a capability rule, not a cost model.
+
+Use `--abi-config examples/online_summary/generic_abi_config.json` to configure
+`max_parameters` (default 16, maximum 32), `max_pointer_bytes` (default 512,
+maximum 4096), and `max_total_bytes` (default 2048, maximum 16384). These are
+parameter/context budgets, not input-domain assumptions. Every nonnull direct
+pointee must resolve uniquely and fit the byte budgets; otherwise a recorded
+`generic_binding_failed` event retains original execution without a model call.
+NULL pointers are preserved. Aliased ranges have the same object ID and their
+own offsets; repeated captures count against the total budget. No pointee is
+copied back from the model: stub loads/stores operate on the existing state.
+Object bounds are not proofs of initialization or permitted accesses; ordinary
+KLEE memory checks remain active during execution. Symbolic pointer resolution
+that cannot be proved unique is not supported in v1.
+
+The existing five-parameter parser adapter remains available for its nested
+end-pointer ABI. `--abi-mode legacy` retains the old tuple-only selection for
+comparisons; `--abi-config` is not accepted in legacy mode. `run_dynamic.py`
+also accepts these options, but preserves its legacy default. Generic mode
+checks the KLEE capability before invoking the model: rebuild with the updated
+`klee-v3.2-online-c-complete.patch`. Its `--oda-online-generic-abi` switch enables
+typed context/apply hooks, and the runner passes it automatically. Merely
+updating Python while keeping the old binary fails explicitly.
+
+Legacy adapters support the parser ABI, `int`/`void` signed/unsigned 32-bit
+scalar-output functions, and bounded mutable byte buffers/integer arrays.
+Linked bitcode is pruned to functions reachable from
+`main` before KLEE loads large translation units, and native links discard
+unused sections. A generated memory stub executes in the same KLEE state;
+its writes affect subsequent symbolic branches. The original dependency stays
+available when generation or loading fails. Compiled candidates are preflighted
+for external calls and global state; local stack variables and supported LLVM
+intrinsics are permitted.
+For compiled C, `adopted_sites` requires KLEE's actual loader message;
+`loader_rejected_sites` records candidates accepted by compilation but not loaded.
+For generic byte pointers, preflight rejects literal array indexes beyond the
+current object's remaining bytes, including simple local aliases. This is a
+limited guard, not a proof of bounds for symbolic indexes or pointer arithmetic;
+runtime KLEE errors and original-code replay remain essential.
+For legacy memory adapters only a complete, concretely resolved symbolic object
+of at most 64 bytes is exported. The length argument counts elements; generated memory
+accesses are not independently proved in bounds or equivalent to the original.
+For legacy memory summaries, the patched KLEE proves under the current path constraints
+that the live element count fits the object's remaining bytes. Both concrete
+and symbolic counts can pass; a failed/timed-out proof falls back to the original
+function before any model request. This check found and rejected a
+byte-count-versus-element-count harness error in testing. Use the current
+`klee-v3.2-online-c-complete.patch`; older patched binaries lack this proof and
+will fail closed for memory summaries.
+Aggregate pointers are checked against the compiled C layout, including nested
+structure fields; the stub executes reads and writes against the original KLEE
+object. The prompt receives the project header and local type declarations.
+At a reached call, the KLEE context also scans LLVM-visible pointer fields
+inside a direct aggregate (including embedded structures and small arrays).
+For each uniquely resolved pointer it records the pointee object ID, offset,
+bounds, read-only flag and bounded byte expressions; this exposes direct-to-nested
+aliases. Unresolved pointers, oversized pointees and scan limits are marked as
+incomplete rather than filled with guessed contents. This is one pointer hop,
+not a recursive model of all reachable objects. `nested_pointer_capture_complete`
+only describes this bounded scan, not initialized bytes, zlib state or stub
+equivalence.
+Aggregate values, floating-point/vector types, pointer returns, arbitrary
+nested pointers, varargs, non-default calling conventions, dynamic allocations,
+recursive object graphs, global-state binding and external-library link
+discovery are **not** implemented by the generic v1 interface. Unsupported
+signatures are recorded with specific reasons, not treated as equivalent
+replacements. Generic model output cannot depend on other C functions or globals;
+supported compiler-generated intrinsics and local stack variables are allowed.
+Native replay remains the coverage authority.
+Candidate selection uses the existing changed-target relevance heuristic and
+supported ABI; it is not an exact predicate slice. Nonlocal references, global
+writes and external calls in the internal-callee subtree no longer reject a
+typed candidate outright. They are recorded as `speculative_unbound_state` in
+`selection-audit.json`, the site inventory and online events. The prompt
+explicitly states that these values and effects are not bound. The generated
+request includes referenced nonlocal symbol names, types and available source
+declarations, but an initializer is not treated as the current runtime value.
+The online request also carries AST-derived `target_goals`: changed lines
+guarded by an `if` condition influenced by the candidate, the required branch
+outcome, and simple literal comparisons of its return or parameter-visible
+outputs. These are syntactic coverage goals, not current KLEE path constraints,
+complete path conditions, or permission to force a stub result. Unsupported
+conditions remain as source text; an empty goal list is not evidence that no
+predicate exists.
+The extractor also records target-to-dependency call chains, actual/formal
+argument bindings and intermediate implementations in `caller_context`. Chains
+are capped at 16 paths and 12 functions per path; `truncated` flags incomplete
+enumeration. A wrapper comparison is tagged `caller_return`, not rewritten as
+a comparison of the dependency's own return value. Wrapper-side output checks
+and return remapping may cause failure even when the dependency succeeds.
+For sequential `if` branches that necessarily return, later changed statements
+receive the complementary guard (`avoid_early_return`). Their `path_conditions`
+combine recorded guards with `all_of`, including guards unrelated to the
+candidate. These refer to values at each recorded source location, not one
+shared variable snapshot. Targets with jumps disable sequential early-return
+inference; partial returns, loops and switch exits are not solved. Intermediate
+implementations supply context, not an exact interprocedural inverse relation.
+Indirect calls are recorded as `<indirect>` rather than rejecting the entire
+target before KLEE runs; an unresolved call on an executed path can still
+produce a KLEE error and censor that group's coverage comparison.
+The generated
+stub cannot model unrelated global effects; such candidates are exploration
+hints, not equivalent replacements. The original dependency remains available
+to KLEE. Unsupported ABIs and unsafe output-pointer usage are still rejected.
+Coverage comes only from generated inputs replayed on original code; candidate
+compilation and replay do not prove stub equivalence or a coverage gain.
+`report.json` separates stub-use counts from `coverage_comparison`, which lists
+policy-only and baseline-only changed lines observed by original-code replay,
+the covered-line count difference, and charged runtime difference. When either
+group has no valid replay, coverage differences are `null`, not zero. Censored
+runs retain observed coverage but cannot establish a complete comparison.
+Aggregate coverage does not attribute a line to a particular stub; compilation
+and shared harness preparation are not included in charged runtime here.
+
+## Real libgit2 check
+
+On libgit2 commit `8fe2c189e5549ef2c9d92b2eb8382802bc8c0bc0`, the automatic
+runner identified `git_config_parse_bool` and generated its harness without
+target, source-list or stub overrides. With a 150-second budget and the patched
+KLEE binary, the first reached online site was `git_config_parse_int32` with
+`int *` and `const char *` parameters. A C stub was generated and loaded in
+the running policy KLEE process. Original-code native replay accepted 20/20
+baseline and 23/23 policy tests. Both groups covered 1/1 changed lines,
+10/10 target lines and 5/6 target branch directions. This confirms live
+summary integration for the mixed-pointer signature, but shows no measured
+coverage improvement on this commit. Both groups exhausted their time budget,
+so the observed runtime difference is not a speedup result. The run report is
+`/home/codexklee/libgit2-generic-abi-20261101-01/report.json` in the WSL
+environment; it includes the candidate inventory, online event and replays.
+
+On real libgit2 commit `5254f5dc4947e2590968294c07ee12653e541e0d`, the
+automatic runner selected `git_zstream_get_output` and requested a stub for its
+reached `git_zstream_get_output_chunk(void *, size_t *, git_zstream *)` dependency.
+The policy KLEE process loaded and used generated C stubs twice. Under a
+180-second budget, original-code replay accepted 13/13 baseline and 14/14
+policy tests; both covered 4/4 changed lines, 21 target lines and 13 target
+branch directions. Thus this run validates live aggregate-pointer integration,
+not a coverage gain. The report is
+`/home/codexklee/libgit2-zstream-struct-online-20261102-05/report.json`.
+The direct `git_zstream` object is bound, but zlib's external internal state
+and arbitrary object graphs are not; stub behavior is an exploration hint,
+and only replay on the original code counts toward coverage.
+
+With one-hop pointer-field capture, another automatic run on the same pinned
+commit recorded a resolved `git_zstream.in` pointee and explicitly marked
+unresolved zlib fields. The compiler-derived signature filter also rejected
+`git_error_vset` because `va_list` cannot be treated as an ordinary structure
+pointer. Its policy KLEE process used a generated zstream stub once; original
+replay accepted 2/2 tests in each group, with 0/4 changed lines in both groups.
+This run demonstrates the new context binding and fail-closed ABI selection,
+not an improvement in changed-line coverage. LLM-generated harnesses differed
+between runs, so coverage from this run must not be compared against the
+earlier run as an A/B result. See
+`/home/codexklee/libgit2-zstream-nested-online-20261102-07/report.json`.
+
+The automatic harness prompt now highlights executable changed lines separately
+from comments and asks for source-backed construction of structured inputs,
+without overwriting private state to force a branch. On the same pinned commit,
+run `libgit2-zstream-focused-online-20261102-09` used a harness with initialized
+zstream APIs, not a direct `zerr` override. Original replay accepted 4/4 tests
+in both groups; both covered 4/4 changed lines, while policy KLEE used online
+stubs twice. This is a valid within-run coverage tie, not proof that the prompt
+caused the difference from earlier runs. The report is
+`/home/codexklee/libgit2-zstream-focused-online-20261102-09/report.json`.

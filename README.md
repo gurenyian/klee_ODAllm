@@ -6,6 +6,9 @@
 
 ## 通用初版入口
 
+运行中触发 LLM 的例子见 [在线摘要实验](examples/online_summary/README.md)；受限 C stub、输出指针写入和在线等价性检查见 [运行时 stub 实验](examples/online_summary/STUB_MODE.md)。它仍是独立的有界实验入口，不支持任意依赖函数或通用内存模型。
+按 Commit 的通用选点、运行中请求和原程序回放入口见 [在线 typed-stub 指南](examples/online_summary/GENERIC_TYPED.md)；可选 `--compiled-c` 在同一 KLEE 进程执行运行中编译的 C stub。目前支持解析器和整数输入/输出指针两种受限 ABI，无候选会明确记录，不代表覆盖所有 Commit。
+
 完整配置、驱动规范、依赖筛选及局限见 **[通用 Commit 运行指南](docs/generic-runner.md)**。
 
 ```bash

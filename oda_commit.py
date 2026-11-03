@@ -22,6 +22,44 @@ import time
 ROOT = Path(__file__).resolve().parent
 
 
+def copy_partial_checkout(repo, destination, commit):
+    repo = Path(repo).resolve()
+    if not (repo / '.git').is_dir():
+        return False
+    partial = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo),
+                              'config', '--bool', '--get', 'remote.origin.promisor'],
+                             capture_output=True, text=True)
+    if partial.stdout.strip() != 'true':
+        return False
+    head = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo),
+                           'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
+    requested = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo),
+                                'rev-parse', '--verify', commit],
+                               check=True, capture_output=True, text=True).stdout.strip()
+    if head != requested:
+        raise ValueError('Partial-clone checkout must be pinned to the requested commit')
+    dirty = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo),
+                            'status', '--porcelain', '--untracked-files=no'],
+                           check=True, capture_output=True, text=True).stdout
+    if dirty:
+        raise ValueError('Partial-clone checkout has tracked modifications')
+    listed = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo),
+                             'ls-files', '-z'], check=True, capture_output=True).stdout
+    tracked = {os.fsdecode(name) for name in listed.split(b'\0') if name}
+    directories = {str(parent) for name in tracked for parent in Path(name).parents}
+
+    def ignore_untracked(directory, names):
+        relative = Path(directory).relative_to(repo)
+        if relative.parts and relative.parts[0] == '.git':
+            return set()
+        return {name for name in names if not (relative == Path('.') and name == '.git')
+                and str(relative / name) not in tracked
+                and str(relative / name) not in directories}
+
+    shutil.copytree(repo, destination, symlinks=True, ignore=ignore_untracked)
+    return True
+
+
 def default_config(values):
     defaults = dict(cflags=[], ldflags=[], budget_seconds=180, probe_seconds=5,
         max_tests=128, max_candidates=2, path_threshold=64, min_saved_fraction=0.10,
@@ -238,8 +276,6 @@ def analyze_graph(functions, target_key, changes, shared_changes=()):
                   protected=bool(shared_changes or fn['key'] == target_key or any(by_key[k]['changed'] or k == target_key for k in below)),
                   shared_change_protection=list(shared_changes),
                   subtree=sorted(below))
-    if any('<indirect>' in by_key[k]['external_calls'] for k in target_reach):
-        raise ValueError('Reachable indirect call: v1 requires a direct-call C harness/source set')
     return functions
 
 
@@ -299,8 +335,9 @@ class Runner:
 
     def checkout(self, repo, commit):
         if Path(repo).exists():
-            self.command(['git', 'clone', '--no-checkout', '--no-hardlinks', '--', repo, self.source], 'clone', cwd=self.out)
-            self.command(['git', 'checkout', '--detach', commit], 'checkout')
+            if not copy_partial_checkout(repo, self.source, commit):
+                self.command(['git', 'clone', '--no-checkout', '--no-hardlinks', '--', repo, self.source], 'clone', cwd=self.out)
+                self.command(['git', 'checkout', '--detach', commit], 'checkout')
         else:
             self.source.mkdir()
             self.command(['git', 'init', '-q'], 'init')
@@ -336,11 +373,19 @@ class Runner:
             raise RuntimeError(name + ' failed; see ' + str(log.with_suffix('.stderr')))
         return dict(**row, stdout=stdout.decode(errors='replace'), stderr=stderr.decode(errors='replace'))
 
-    def flags(self):
-        return ['-I' + str(ROOT / 'include'), '-I' + self.config['klee_root'] + '/include', *self.config['cflags']]
+    def flags(self, source_relative=None):
+        source_flags = self.config.get('source_cflags', {}).get(source_relative,
+                                                               self.config['cflags'])
+        return ['-I' + str(ROOT / 'include'), '-I' + self.config['klee_root'] + '/include', *source_flags]
 
-    def ast(self, source, name, extra=()):
-        row = self.command([self.config['clang'], *self.flags(), *extra, '-Xclang', '-ast-dump=json',
+    def ast(self, source, name, extra=(), source_relative=None):
+        if source_relative is None:
+            try:
+                source_relative = Path(source).resolve().relative_to(self.source.resolve()).as_posix()
+            except ValueError:
+                pass
+        row = self.command([self.config['clang'], *self.flags(source_relative), *extra,
+                            '-Xclang', '-ast-dump=json',
                             '-fsyntax-only', source], name)
         return json.loads(row['stdout'])
 
@@ -365,9 +410,11 @@ class Runner:
         objects = []
         for index, (path, extra) in enumerate(sources):
             output = directory / (str(index) + ('.o' if native else '.bc'))
+            source_relative = self.config['sources'][index] if index < len(self.config['sources']) else None
             flags = ['-DODA_NATIVE', '-ffunction-sections', '-fdata-sections', '-fprofile-instr-generate', '-fcoverage-mapping'] if native else [
                      '-include', 'klee/klee.h', '-emit-llvm', '-Xclang', '-disable-O0-optnone']
-            self.command([self.config['clang'], *self.flags(), *extra, '-O0', '-g', '-fno-builtin',
+            self.command([self.config['clang'], *self.flags(source_relative),
+                          *extra, '-O0', '-g', '-fno-builtin',
                           *flags, '-c', path, '-o', output], label + '-compile-' + str(index))
             objects.append(output)
         result = directory / ('program' if native else 'program.bc')
@@ -382,7 +429,7 @@ class Runner:
                           '-globaldce', linked, '-o', result], label + '-prune')
         return result
 
-    def klee(self, bitcode, label, seconds):
+    def klee(self, bitcode, label, seconds, allow_external_calls=False):
         output = self.out / 'klee' / label
         output.parent.mkdir(parents=True, exist_ok=True)
         result = self.command([self.config['klee'], '--libc=' + self.config['libc'], '--max-memory=2048',
@@ -402,7 +449,7 @@ class Runner:
             errors=sorted(p.name for p in output.glob('*.err')),
             unresolved_declarations=unresolved, external_calls=external)
         save(self.out / 'klee' / (label + '.json'), result)
-        if result['watchdog_timeout'] or result['exit_code'] or external:
+        if result['watchdog_timeout'] or result['exit_code'] or (external and not allow_external_calls):
             raise RuntimeError('Invalid KLEE execution: ' + label + '; see logs and klee/' + label + '.json')
         return result
 
@@ -413,7 +460,7 @@ class Runner:
             unique.setdefault(digest(json.dumps(value)), path)
         return list(unique.values())
 
-    def replay(self, binary, tests, label):
+    def replay(self, binary, tests, label, require_marker=True):
         rows = []
         profiles = self.out / 'replay' / label
         profiles.mkdir(parents=True, exist_ok=True)
@@ -423,7 +470,8 @@ class Runner:
             env.pop('KLEE_RUN_TEST_ERRORS_NON_FATAL', None)
             row = self.command([binary], label + '-' + str(index), env=env, check=False,
                                timeout=self.config['replay_timeout'])
-            valid = (row['exit_code'] == 0 and not row['watchdog_timeout'] and 'ODA:' in row['stdout'] and
+            valid = (row['exit_code'] == 0 and not row['watchdog_timeout'] and
+                     (not require_marker or 'ODA:' in row['stdout']) and
                      not re.search(r'KLEE_RUN_TEST_ERROR|invalid klee_assume|object name mismatch|KLEE-RUNTIME:.*(?:error|cannot|unable)', row['stderr'], re.I))
             rows.append(dict(test=str(test), valid=valid, exit_code=row['exit_code'],
                 stdout=row['stdout'], stderr=row['stderr'], seconds=row['seconds']))
@@ -446,16 +494,20 @@ class Runner:
         files = [f for datum in exported['data'] for f in datum['files'] if str(Path(f['filename']).resolve()) == source]
         if len(files) != 1:
             raise RuntimeError('Target coverage mapping not found')
+        shown = self.command([self.config['llvm_cov'], 'show', binary,
+                              '-instr-profile=' + str(merged), '-name=' + self.config['target'],
+                              source], label + '-show')['stdout']
+        (directory / 'coverage-lines.txt').write_text(shown, encoding='utf-8')
         executable, covered = set(), set()
-        segments = files[0]['segments']
-        for current, following in zip(segments, segments[1:]):
-            if not current[3] or (len(current) > 5 and current[5]):
+        for line in shown.splitlines():
+            match = re.match(r'^\s*(\d+)\|\s*([^|]*)\|', line)
+            if not match or not target['first_line'] <= int(match[1]) <= target['last_line']:
                 continue
-            last = following[0] - (following[1] == 1)
-            for line in range(max(current[0], target['first_line']), min(last, target['last_line']) + 1):
-                executable.add(line)
-                if current[2] > 0:
-                    covered.add(line)
+            count = match[2].strip()
+            if count and count != '-':
+                executable.add(int(match[1]))
+                if float(count.rstrip('kMGT')) > 0:
+                    covered.add(int(match[1]))
         changed = set(self.state['changes'].get(target['file'], [])) & executable
         if not changed:
             raise RuntimeError('No executable added/modified lines inside target')
@@ -516,7 +568,7 @@ class Runner:
         for i, relative in enumerate(cfg['sources']):
             tree = self.ast(self.source / relative, 'ast-' + str(i))
             functions.extend(extract_functions(tree, self.source / relative, relative))
-            dependencies = self.command([cfg['clang'], *self.flags(), '-MM', '-MT', 'oda',
+            dependencies = self.command([cfg['clang'], *self.flags(relative), '-MM', '-MT', 'oda',
                                          self.source / relative], 'headers-' + str(i))['stdout']
             for token in shlex.split(dependencies.replace('\\\n', ' '))[1:]:
                 header = (self.source / token).resolve()
@@ -718,7 +770,9 @@ CONTEXT:\n''' + json.dumps(context, ensure_ascii=False, indent=2)
         # Parsing the actual replacement rejects escaped bodies/new helper defs.
         source_index = self.config['sources'].index(fn['file'])
         modified = binary.parent / (str(source_index) + '-' + Path(fn['file']).name)
-        tree = self.ast(modified, 'candidate-ast-' + str(index), ['-iquote', str((self.source / fn['file']).parent)])
+        tree = self.ast(modified, 'candidate-ast-' + str(index),
+                        ['-iquote', str((self.source / fn['file']).parent)],
+                        source_relative=fn['file'])
         parsed = extract_functions(tree, modified, fn['file'])
         original_defs = [f for f in self.state['functions'] if f['file'] == fn['file']]
         if {(f['name'], f['signature']) for f in parsed} != {(f['name'], f['signature']) for f in original_defs}:
