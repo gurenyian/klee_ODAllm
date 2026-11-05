@@ -16,7 +16,15 @@ from examples.online_summary.typed_stub import TYPES
 from examples.online_summary.generic_abi import declaration, prompt_rules, validate_context
 
 
-def validate_online_bitcode(bitcode, generated_name):
+OWNERSHIP_CALLS = frozenset({
+    'malloc', 'calloc', 'realloc', 'free',
+    'git__malloc', 'git__calloc', 'git__realloc', 'git__free',
+    'oda_online_owned_realloc', 'oda_online_owned_free',
+})
+
+
+def validate_online_bitcode(bitcode, generated_name, allowed_external_calls=()):
+    allowed = set(allowed_external_calls) & OWNERSHIP_CALLS
     disassembled = subprocess.run(['llvm-dis-13', '-o', '-', str(bitcode)],
                                   text=True, capture_output=True, timeout=10, check=True)
     lines = disassembled.stdout.splitlines()
@@ -33,11 +41,27 @@ def validate_online_bitcode(bitcode, generated_name):
             inside_function = False
         elif inside_function:
             instruction = line.split(';', 1)[0]
+            if re.search(r'^\s*unreachable\s*$', instruction):
+                raise ValueError('Stub bitcode contains an unreachable instruction, likely undefined behavior')
             if re.search(r'\b(invoke|callbr)\b', instruction):
                 raise ValueError('Stub bitcode contains an unsupported call')
-            if re.search(r'\bcall\b', instruction) and not re.search(
-                    r'@llvm\.[A-Za-z0-9_.]+\(', instruction):
-                raise ValueError('Stub bitcode contains an external or indirect call')
+            if re.search(r'\bcall\b', instruction):
+                intrinsic = re.search(r'@llvm\.([A-Za-z0-9_.]+)\(', instruction)
+                if intrinsic:
+                    if intrinsic.group(1).startswith(('memset.', 'memcpy.', 'memmove.')):
+                        raise ValueError('Stub bitcode contains a memory intrinsic the online loader cannot import: '
+                                         + intrinsic.group(1))
+                    if not re.fullmatch(r'(?:[us](?:add|sub|mul)\.with\.overflow\.i\d+|'
+                                        r'lifetime\.(?:start|end)\.p\d+i\d+|'
+                                        r'va_(?:copy|end))',
+                                        intrinsic.group(1)):
+                        raise ValueError('Stub bitcode contains an unsupported LLVM intrinsic: '
+                                         + intrinsic.group(1))
+                else:
+                    direct = re.search(r'\bcall\b[^@]*@([A-Za-z_][A-Za-z_0-9]*)\(',
+                                       instruction)
+                    if not direct or direct.group(1) not in allowed:
+                        raise ValueError('Stub bitcode contains an external or indirect call')
 
 
 def validate_literal_byte_indices(source, candidate, context):
@@ -65,6 +89,23 @@ def validate_literal_byte_indices(source, candidate, context):
                                      f'{parameter["name"]} remaining {remaining} bytes')
 
 
+def previous_variant_feedback(event_dir, site, variant):
+    reasons = []
+    for earlier in range(variant):
+        path = event_dir / f'site-{site}-variant-{earlier}.json'
+        if not path.is_file():
+            continue
+        event = json.loads(path.read_text(encoding='utf-8'))
+        for attempt in event.get('attempts', []):
+            reason = attempt.get('reason')
+            if reason and reason not in reasons:
+                reasons.append(reason)
+        reason = event.get('reason')
+        if reason and reason not in reasons:
+            reasons.append(reason)
+    return reasons[-4:]
+
+
 def request_site(site):
     inventory = json.loads(Path(os.environ['ODA_ONLINE_INVENTORY']).read_text(encoding='utf-8'))
     candidate = inventory[site]
@@ -79,6 +120,7 @@ def request_site(site):
     event = dict(site=site, variant=variant, key=candidate['key'], abi=candidate.get('abi', 'parser'),
                  trigger_time=started, adopted=False,
                  summary_mode=candidate.get('summary_mode', 'bound_formals'),
+                 bound_state=candidate.get('bound_state', []),
                  unbound_state=candidate.get('unbound_state', []),
                  validation=('Clang C/ABI and loader-IR preflight only; native replay checks generated tests'
                              if compiled_c else
@@ -114,6 +156,47 @@ def request_site(site):
         harness = Path(os.environ['ODA_ONLINE_HARNESS']).read_text(encoding='utf-8')
         if generic:
             prompt = prompt_rules(candidate)
+            if candidate.get('bound_state'):
+                if candidate.get('state_binding_kind') == 'git_str_init':
+                    prompt += ('LIVE BOUND SENTINELS: oda_initstr and oda_oom are the '
+                               'same KLEE objects as git_str__initstr and git_str__oom. '
+                               'Use these arguments for pointer identity and assignments; '
+                               'never refer to the globals by name. For initial_size > 0, '
+                               'preserve the original growth and allocation-failure paths. '
+                               'A positive asize requires an actual allocated pointer from '
+                               'oda_online_owned_realloc, which runs the original allocator '
+                               'through the source wrapper. Use oda_online_owned_free to '
+                               'release an owned pointer. Do not set positive asize while '
+                               'ptr points to a sentinel. '
+                               'Only free an owned allocation.\n')
+                else:
+                    prompt += ('LIVE BOUND STATE: ' + ', '.join(candidate['bound_state']) +
+                           ' are passed as extra pointer parameters in the signature above. '
+                           'They point to the same mutable KLEE objects used by the original function, '
+                           'and their object IDs, offsets, bytes and path constraints are in the live '
+                           'context below. Use oda_state_values instead of the global tlsdata_values '
+                           'and *oda_state_count instead of the global tlsdata_cnt. '
+                           'The project typedef tlsdata_value is supplied. Preserve the exact key '
+                           'bounds and conditional write from the original source; do not access '
+                           'the globals by name or change destroy_fn. This binding applies to '
+                           'the no-thread fallback shown in this compiled source.\n')
+            if candidate.get('effect_inventory'):
+                prompt += ('AST EFFECT INVENTORY (syntactic evidence, not an equivalence proof):\n' +
+                           json.dumps(candidate['effect_inventory'], separators=(',', ':')) +
+                           '\nPreserve listed parameter-memory writes and return behavior. '
+                           'A missing write in this inventory does not prove the original has no effect. '
+                           'Do not invent ownership or nonlocal state.\n')
+            active = set(candidate.get('active_enum_constants', []))
+            referenced = set(re.findall(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b',
+                                        candidate['source'] + candidate.get('target_source', '') + harness))
+            prefixes = {token.rsplit('_', 1)[0] + '_' for token in referenced if token in active}
+            relevant_enums = sorted(name for name in active
+                                    if any(name.startswith(prefix) for prefix in prefixes))[:64]
+            if relevant_enums:
+                prompt += ('ACTIVE ENUM CONSTANTS for this exact compiled revision: ' +
+                           ', '.join(relevant_enums) + '. Raw headers may contain other '
+                           '#ifdef branches; use only active constants listed here for '
+                           'these enum families. Do not invent missing variants.\n')
             if candidate.get('type_declarations'):
                 prompt += 'Project type declarations from included headers:\n' + candidate['type_declarations'] + '\n'
             for parameter in candidate['generic_signature']['parameters']:
@@ -179,13 +262,19 @@ def request_site(site):
                   f"arguments 2 and 3 bind to {length_name} and {base_name}. "
                   "The current state gets its own stub; do not assume constraints of another state. "
                   "Do not replace the changed target.\n")
-        if candidate.get('unbound_state'):
+        if candidate.get('online_precondition'):
+            prompt += ('The request is made only when this source-derived precondition holds: ' +
+                       candidate['online_precondition'] + '. The global fallback branch is unreachable '
+                       'for this request. Preserve the behavior of the other branches and formal-memory '
+                       'writes; do not refer to the fallback global in the stub.\n')
+        elif candidate.get('unbound_state'):
             prompt += ('The dependency subtree reads or writes nonlocal state or calls external code: '
-                       + json.dumps(candidate['unbound_state']) + '. These values and effects are NOT '
+                       + json.dumps(candidate['unbound_state']) + '. Except for the explicitly '
+                       'allowed allocator wrappers, these values and effects are NOT '
                        'bound by the live state request; a declaration initializer is not a '
                        'snapshot of the current runtime value. Generate a speculative stub focused on the '
                        'changed predicate and formal input/output effects; do not assume a fixed '
-                       'global value or claim equivalence. Missing effects cannot be modeled by this '
+                       'global value or claim equivalence. Other missing effects cannot be modeled by this '
                        'adapter. Coverage is credited only by replay on the original program.\n')
         prompt += ('Original dependency:\n' + candidate['source'] +
                   '\nInternal callees:\n' + json.dumps(candidate['support_sources']) +
@@ -217,10 +306,16 @@ def request_site(site):
                   'never declare a local first and assign it later. Return only the C function.\n')
         output_name = ('oda_memory_stub' if memory_array else
                        'oda_scalar_stub' if scalar_output and candidate.get('return_type') == 'void'
-                       else candidate['name'])
+                       else candidate.get('stub_name', candidate['name']))
         prompt += (f'OUTPUT CONTRACT: Define exactly {output_name}, not the changed target '
                    'shown above. The changed target is context only. '
                    'Return no other function definition.\n')
+        failures = previous_variant_feedback(event_dir, site, variant)
+        if failures:
+            prompt += ('PREVIOUS VARIANTS AT THIS SITE FAILED PREFLIGHT:\n' +
+                       '\n'.join('- ' + reason[:300] for reason in failures) +
+                       '\nAvoid repeating those constructs. Preserve real input/output effects; '
+                       'if they cannot be represented, this site will use the original function.\n')
         config = load_llm_config_from_env()
         config.retries = 0
         config.timeout_s = min(config.timeout_s, 35)
@@ -237,8 +332,10 @@ def request_site(site):
             event['prompt_sha256'] = hashlib.sha256(prompt.encode()).hexdigest()
             response = OpenAICompatLLM(config).generate(
                 prompt, system=(f'Return only one self-contained C function definition named '
-                                f'{output_name}. Never define the changed target or call '
-                                'other C functions.'))
+                                f'{output_name}. Never define the changed target. '
+                                + ('Call only the explicitly allowed allocation functions.'
+                                   if candidate.get('allowed_ownership_calls') else
+                                   'Do not call other C functions.')))
             (event_dir / f'candidate-{site}-variant-{variant}.c').write_text(
                 response, encoding='utf-8')
             (event_dir / f'candidate-{site}-variant-{variant}-{attempt}.c').write_text(
@@ -252,7 +349,7 @@ def request_site(site):
                         validate_literal_byte_indices(candidate_source, candidate, context)
                     generated_name = ('oda_memory_stub' if memory_array else
                                       'oda_scalar_stub' if scalar_output and void_scalar else
-                                      candidate['name'])
+                                      candidate.get('stub_name', candidate['name']))
                     if not re.search(r'\b' + re.escape(generated_name) + r'\s*\(',
                                      candidate_source):
                         raise ValueError('Missing selected function definition')
@@ -273,21 +370,30 @@ def request_site(site):
                                        ', '.join(type_name + ' ' + formal for type_name, formal in
                                                  zip(parameter_types, candidate['parameters'])) + ');\n')
                     bitcode = event_dir / f'stub-{variant}.bc'
-                    source_text = ('#include <stdint.h>\n#include <stddef.h>\n#include <stdbool.h>\n' +
-                                   '\n'.join(candidate.get('type_includes', [])) + '\n' + prototype +
+                    source_text = ('#include <stdint.h>\n#include <stddef.h>\n#include <stdbool.h>\n'
+                                   '#include <stdarg.h>\n' +
+                                   '\n'.join(candidate.get('type_includes', [])) + '\n' +
+                                   '\n'.join(candidate.get('local_type_declarations', [])) + '\n' +
+                                   ('extern void *oda_online_owned_realloc(void *, size_t);\n'
+                                    'extern void oda_online_owned_free(void *);\n'
+                                    if candidate.get('state_binding_kind') == 'git_str_init' else '') +
+                                   prototype +
                                    candidate_source)
                     type_flags = ([*candidate.get('type_cflags', []),
                                    '-I' + candidate['type_include_dir']]
                                   if candidate.get('type_includes') else [])
                     compiled = subprocess.run(
-                        [os.environ.get('ODA_CLANG', 'clang-13'), *type_flags, '-std=c11', '-O1',
+                        [os.environ.get('ODA_CLANG', 'clang-13'), *type_flags, '-std=c11',
+                         '-O0' if candidate.get('allowed_ownership_calls') else '-O1',
                          '-Werror=uninitialized', '-emit-llvm', '-c', '-x', 'c', '-',
                          '-D' + generated_name + f'=oda_online_generated_{variant}',
                          '-o', str(bitcode)], input=source_text, text=True,
                         capture_output=True, timeout=10)
                     if compiled.returncode:
                         raise ValueError(compiled.stderr[-500:])
-                    validate_online_bitcode(bitcode, f'oda_online_generated_{variant}')
+                    validate_online_bitcode(
+                        bitcode, f'oda_online_generated_{variant}',
+                        candidate.get('allowed_ownership_calls', ()))
                 else:
                     program = compile_typed_stub(candidate_source, candidate['name'],
                                                  candidate['parameters'])
@@ -312,10 +418,14 @@ def request_site(site):
                               else '')
                            + ('Replace every external or indirect call with explicit, bounded '
                               'C state updates and branch conditions. Return one self-contained '
-                              'C function; compiler-generated LLVM intrinsics and local stack '
-                              'variables are allowed. The candidate is used only to explore '
+                              'C function; local stack variables are allowed. The candidate is used only to explore '
                               'inputs before replay on the original function. '
                               if 'external or indirect call' in str(exc) else '') + '\n')
+                if 'memory intrinsic the online loader cannot import' in str(exc):
+                    prompt += ('Avoid local arrays and bulk zero initialization; Clang emits '
+                               'a memory intrinsic that the online loader rejects. Express '
+                               'the needed comparison with scalar variables and bounded '
+                               'input-byte reads instead.\n')
         if compiled_c:
             event.update(adopted=True, bitcode_compiled=True)
         else:

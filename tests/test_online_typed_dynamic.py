@@ -724,7 +724,7 @@ int main(void)
                 self.assertEqual(without_candidate['status'], 'no_candidate')
                 self.assertEqual(without_candidate['candidates'], [])
                 self.assertEqual(without_candidate['runtime_selection']['requested_sites'], [])
-                self.assertTrue(any(row['reason'] == 'modified dependency subtree or shared header'
+                self.assertTrue(any(row['reason'] == 'modified dependency subtree'
                                     for row in without_candidate['selection_audit']))
                 self.assertGreater(without_candidate['groups']['baseline']['real_replays'], 0)
                 evidence_path = os.environ.get('ODA_ONLINE_REAL_MODEL_EVIDENCE')

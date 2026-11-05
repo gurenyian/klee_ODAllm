@@ -119,11 +119,84 @@ class MemorySummaryTests(unittest.TestCase):
                 subprocess.run(['clang-13', '-std=c11', '-O1', '-emit-llvm', '-c',
                                 '-x', 'c', '-', '-o', str(bitcode)], input=source + signature + body,
                                text=True, check=True, capture_output=True)
-                if label in ('valid', 'alloca', 'intrinsic', 'overflow'):
-                    validate_online_bitcode(bitcode, 'oda_online_generated_0')
+                if label in ('valid', 'intrinsic', 'overflow'):
+                    try:
+                        validate_online_bitcode(bitcode, 'oda_online_generated_0')
+                    except ValueError as error:
+                        self.fail(f'{label}: {error}')
+                elif label == 'alloca':
+                    with self.assertRaisesRegex(ValueError, 'memory intrinsic'):
+                        validate_online_bitcode(bitcode, 'oda_online_generated_0')
                 else:
                     with self.assertRaises(ValueError, msg=label):
                         validate_online_bitcode(bitcode, 'oda_online_generated_0')
+
+    def test_allocator_call_requires_explicit_candidate_authorization(self):
+        source = ('#include <stdlib.h>\n'
+                  'int oda_online_generated_0(size_t size) { '
+                  'void *ptr = malloc(size); return ptr != 0; }\n')
+        with tempfile.TemporaryDirectory() as directory:
+            bitcode = Path(directory) / 'allocator.bc'
+            subprocess.run(['clang-13', '-std=c11', '-O0', '-emit-llvm', '-c',
+                            '-x', 'c', '-', '-o', str(bitcode)], input=source,
+                           text=True, check=True, capture_output=True)
+            with self.assertRaisesRegex(ValueError, 'external or indirect call'):
+                validate_online_bitcode(bitcode, 'oda_online_generated_0')
+            validate_online_bitcode(bitcode, 'oda_online_generated_0', {'malloc'})
+            with self.assertRaisesRegex(ValueError, 'external or indirect call'):
+                validate_online_bitcode(bitcode, 'oda_online_generated_0', {'unknown_helper'})
+
+    def test_va_copy_and_va_end_pass_loader_preflight(self):
+        source = ('#include <stdarg.h>\n'
+                  'int oda_online_generated_0(va_list ap) { '
+                  'va_list copy; va_copy(copy, ap); '
+                  'int value = va_arg(copy, int); va_end(copy); return value; }\n')
+        with tempfile.TemporaryDirectory() as directory:
+            bitcode = Path(directory) / 'va-copy.bc'
+            subprocess.run(['clang-13', '-std=c11', '-O1', '-emit-llvm', '-c',
+                            '-x', 'c', '-', '-o', str(bitcode)], input=source,
+                           text=True, check=True, capture_output=True)
+            validate_online_bitcode(bitcode, 'oda_online_generated_0')
+
+    def test_bitcode_preflight_rejects_umin_loader_crash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bitcode = Path(directory) / 'umin.bc'
+            llvm = '''define i32 @oda_online_generated_0(i32 %value) {
+  %bounded = call i32 @llvm.umin.i32(i32 %value, i32 64)
+  ret i32 %bounded
+}
+declare i32 @llvm.umin.i32(i32, i32)
+'''
+            subprocess.run(['llvm-as-13', '-o', str(bitcode)], input=llvm,
+                           text=True, check=True, capture_output=True)
+            with self.assertRaisesRegex(ValueError, 'unsupported LLVM intrinsic'):
+                validate_online_bitcode(bitcode, 'oda_online_generated_0')
+
+    def test_bitcode_preflight_rejects_loader_incompatible_bulk_zero(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bitcode = Path(directory) / 'bulk-zero.bc'
+            source = ('int oda_online_generated_0(const unsigned char *input) {'
+                      ' unsigned char previous[20] = {0};'
+                      ' for (unsigned index = 0; index < 20; ++index)'
+                      '   if (input[index] != previous[index]) return 1;'
+                      ' return 0; }')
+            subprocess.run(['clang-13', '-std=c11', '-O1', '-emit-llvm', '-c',
+                            '-x', 'c', '-', '-o', str(bitcode)], input=source,
+                           text=True, check=True, capture_output=True)
+            with self.assertRaisesRegex(ValueError, 'memory intrinsic the online loader cannot import'):
+                validate_online_bitcode(bitcode, 'oda_online_generated_0')
+
+    def test_bitcode_preflight_rejects_optimized_undefined_behavior(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bitcode = Path(directory) / 'undefined.bc'
+            source = ('void oda_online_generated_0(int error_class) {'
+                      ' unsigned long error_addr = 0;'
+                      ' *(unsigned long *)(error_addr + 0) = (unsigned long)error_class; }')
+            subprocess.run(['clang-13', '-std=c11', '-O1', '-emit-llvm', '-c',
+                            '-x', 'c', '-', '-o', str(bitcode)], input=source,
+                           text=True, check=True, capture_output=True)
+            with self.assertRaisesRegex(ValueError, 'unreachable instruction'):
+                validate_online_bitcode(bitcode, 'oda_online_generated_0')
 
     def test_discovery_and_instrumentation_preserve_original_dependency(self):
         with tempfile.TemporaryDirectory() as directory:

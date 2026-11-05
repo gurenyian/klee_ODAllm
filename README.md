@@ -2,9 +2,23 @@
 
 本项目研究：在有限测试预算内，用 LLM 为昂贵的仓库内部依赖生成摘要，辅助 KLEE 探索新 commit 的修改区域，再用真实依赖回放生成输入，测量修改区域覆盖率和总成本。
 
-**当前状态：已有可配置的简单 C Commit 测试初版、LLM 自动 harness 模块，以及原有 libgit2 固定案例复现。** 新入口接收仓库、commit、目标函数和源文件/编译参数，可从源码、头文件、调用者和原测试生成并验证 harness，也保留手动驱动入口；之后分析依赖、探测成本、请求与检查 LLM 摘要，再运行两组 KLEE 和真实覆盖回放。尚未证明在真实项目评估集上提高覆盖率；原三个先导案例的修改行覆盖率相同，总计费耗时增加。
+**当前主流程：Commit 绑定的自动 harness + KLEE 运行时按需摘要。** 工具读取固定提交的编译数据库和源码，生成并验证 harness；随后只把修改目标的直接仓库内调用列为摘要站点，深层调用用作效果分析上下文。策略组在 KLEE 到达合格站点时请求 LLM，编译并尝试加载摘要；两组输入最终都在原始代码上回放并测量修改区域覆盖。旧的离线流程仍可用于复现，见下文。当前没有证据证明该策略在真实项目评估集上提高覆盖率。
 
-## 通用初版入口
+## 推荐入口：在线自动化
+
+先按[当前在线流程指南](docs/online-workflow.md)准备与目标 commit 一致的 `compile_commands.json`、Clang 13、已应用[在线补丁](examples/online_summary/klee-v3.2-online-c-complete.patch)的 KLEE 3.2 和模型配置。在 Linux/WSL 中运行：
+
+```bash
+python3 examples/online_summary/run_auto.py \
+  --repo /path/to/repo --commit FULL_SHA \
+  --compile-commands /path/to/build/compile_commands.json \
+  --target-file src/target.c --target changed_function \
+  --output evidence/new-online-run --budget 180
+```
+
+多案例使用 `python3 examples/online_summary/run_auto_batch.py --cases cases.json --output-root evidence/new-batch --klee /path/to/patched/klee`；[批处理格式与整体链路](docs/online-workflow.md#批处理)见指南。批处理会完成其余案例并逐项记录失败，但只在全部案例完成时返回成功退出码。输出中的 `evidence/` 不提交 Git。最新两例的直接依赖摘要候选均为 0；生成 harness、加载摘要和取得覆盖提升是三个不同的验证阶段。
+
+## 历史离线流程：通用初版入口
 
 运行中触发 LLM 的例子见 [在线摘要实验](examples/online_summary/README.md)；受限 C stub、输出指针写入和在线等价性检查见 [运行时 stub 实验](examples/online_summary/STUB_MODE.md)。它仍是独立的有界实验入口，不支持任意依赖函数或通用内存模型。
 按 Commit 的通用选点、运行中请求和原程序回放入口见 [在线 typed-stub 指南](examples/online_summary/GENERIC_TYPED.md)；可选 `--compiled-c` 在同一 KLEE 进程执行运行中编译的 C stub。目前支持解析器和整数输入/输出指针两种受限 ABI，无候选会明确记录，不代表覆盖所有 Commit。
@@ -37,9 +51,9 @@ Windows + WSL 可运行 `run_commit.ps1 -Config <配置文件> -Output <新输�
 - 两组 KLEE 生成输入，完整真实 libgit2 原生回放，LLVM 统计修改行与目标函数覆盖。
 - 单案例固定候选复现：可复用历史模型输出，也可重新请求模型；两种模式分别记录来源和成本。
 
-以下历史实验入口仍使用固定案例和输入域；新通用初版扫描用户列出的 C 翻译单元。两个入口都没有修改 KLEE 做运行时 `ExecutionState` 摘要注入，AST 清单也不等于完整影响/别名分析。
+以下离线入口仍使用固定案例和输入域；通用离线初版扫描用户列出的 C 翻译单元。它们不使用上述在线 KLEE 补丁或运行时 `ExecutionState` 摘要注入；AST 清单也不等于完整影响/别名分析。
 
-## 2. 整体流程
+## 2. 离线流程
 
 ```mermaid
 flowchart TD
@@ -70,8 +84,13 @@ oda_commit.py                通用简单 C commit 的自动依赖/摘要/两组
 harness_auto.py              收集真实上下文、LLM 生成、失败反馈及有界验证
 run_commit.ps1               通用入口的 Windows + WSL 运行器
 include/oda_harness.h         用户驱动的原生观察接口
+examples/online_summary/     当前在线自动化入口、KLEE 补丁、运行时适配、样例和说明
+  run_auto.py                单案例：自动 harness → 在线摘要 → KLEE → 原代码回放
+  run_auto_batch.py          多案例：逐项记录结果，汇总报告
 examples/                    独立 Git 仓库创建器和真实 libgit2 配置/驱动
 docs/generic-runner.md        通用初版使用说明与适用边界
+docs/harness-auto.md          离线入口的自动 harness 说明
+docs/online-workflow.md       当前在线主流程和批处理说明
 reproduce_int64.py            推荐的单案例分阶段入口
 run_int64.ps1                Windows + WSL 一键运行器
 source_cache.py              按固定 SHA 下载/校验源码，缓存不提交 Git
@@ -81,7 +100,7 @@ fixtures/
   multicommit-policy-20261019/ 固定提交、原始代码、模型上下文和真实响应
   reports/                  历史结果参考；不会替代本次实际执行
 tests/                      摘要契约测试与历史负例脚本
-notes/                      研究需求、决策规范、论文与历史过程记录
+notes/                      研究需求、决策规范、论文与历史过程记录（非当前入口）
 third_party/                所附 libgit2 代码片段的上游许可和来源
 evidence/                   本次运行产物，自动生成并被 Git 忽略
 upstream/                   下载的完整源码归档，自动生成并被 Git 忽略

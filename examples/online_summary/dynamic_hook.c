@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 static unsigned visits[64];
+static unsigned typed_requests[64];
 static unsigned attempted[64];
 static uint64_t masks[64];
 static unsigned requests;
@@ -373,6 +374,11 @@ unsigned oda_online_typed_stub_state(unsigned site, const char *input,
         trace(site, "budget_skip");
         return 0;
     }
+    if (typed_requests[site] >= setting("ODA_ONLINE_SITE_REQUEST_CAP", 64, 64)) {
+        trace(site, "site_budget_skip");
+        return 0;
+    }
+    ++typed_requests[site];
     unsigned slot = requests++;
     trace(site, "request");
     const char *script = getenv("ODA_ONLINE_REQUEST");

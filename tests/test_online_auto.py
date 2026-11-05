@@ -14,11 +14,82 @@ from unittest.mock import patch
 
 from examples.online_summary.run_auto import (compile_flags, compilation_entries, run,
                                               source_closure)
-from examples.online_summary.run_dynamic import compile_experiment, loaded_compiled_sites
+from examples.online_summary.run_auto_batch import run_cases
+from examples.online_summary.run_dynamic import (compile_experiment, loaded_compiled_sites,
+                                                 workflow_diagnostics)
+from examples.online_summary.typed_request import previous_variant_feedback
 from oda_commit import copy_partial_checkout
 
 
 class OnlineAutoTests(unittest.TestCase):
+    def test_variant_feedback_carries_prior_preflight_reason(self):
+        event_dir = self.root / 'events'
+        event_dir.mkdir()
+        (event_dir / 'site-2-variant-0.json').write_text(json.dumps(dict(
+            attempts=[dict(reason='Stub bitcode contains an external or indirect call')],
+            reason='Stub bitcode contains an external or indirect call')))
+        self.assertEqual(previous_variant_feedback(event_dir, 2, 1),
+                         ['Stub bitcode contains an external or indirect call'])
+
+    def test_workflow_diagnostics_distinguish_request_load_and_coverage(self):
+        coverage = dict(changed_lines_hit=1, changed_lines_total=3)
+        groups = {name: dict(real_replays=2, coverage=coverage, censored=False)
+                  for name in ('baseline', 'policy')}
+        audit = [dict(reason='selected'), dict(reason='unsupported typed ABI')]
+        comparison = dict(policy_only_changed_lines=[])
+        report = workflow_diagnostics(audit, [dict(key='dependency')],
+            [dict(site=0, decision='request')],
+            [dict(site=0, adopted=True, attempts=[dict(accepted=True)])],
+            [], groups, comparison)
+        self.assertEqual(report['stage'], 'stub_not_loaded')
+        self.assertEqual(report['counts']['repository_dependencies_scanned'], 2)
+        self.assertEqual(report['counts']['model_accepted'], 1)
+        self.assertEqual(report['counts']['stubs_loaded'], 0)
+        self.assertEqual(report['site_activity'][0]['requests'], 1)
+        self.assertEqual(report['site_activity'][0]['loaded'], 0)
+        report = workflow_diagnostics(audit, [dict(key='dependency')],
+            [dict(site=0, decision='request'), dict(site=0, decision='stub_used')],
+            [dict(site=0, adopted=True, attempts=[dict(accepted=True)])],
+            [0], groups, comparison)
+        self.assertEqual(report['stage'], 'used_without_new_coverage')
+        complete = {name: dict(real_replays=2, coverage=dict(
+            changed_lines_hit=3, changed_lines_total=3), censored=False)
+            for name in ('baseline', 'policy')}
+        self.assertEqual(workflow_diagnostics([], [], [], [], [], complete,
+                         comparison)['stage'], 'changed_region_covered')
+        missing = {name: dict(real_replays=0, coverage=None, censored=True)
+                   for name in ('baseline', 'policy')}
+        self.assertEqual(workflow_diagnostics([], [], [], [], [], missing,
+                         comparison)['stage'], 'replay_incomplete')
+        errored = {name: dict(real_replays=1, coverage=coverage, censored=True,
+                              klee=dict(errors=['test000001.solver.err']))
+                   for name in ('baseline', 'policy')}
+        diagnostic = workflow_diagnostics([], [], [], [], [], errored, comparison)
+        self.assertEqual(diagnostic['stage'], 'klee_error')
+        self.assertEqual(diagnostic['klee_errors']['baseline'], ['test000001.solver.err'])
+
+    def test_batch_continues_after_rejected_harness(self):
+        output = self.root / 'batch'
+        cases = [dict(name=name, repo=str(self.root), commit='abc',
+                      compile_commands=str(self.root / 'compile_commands.json'),
+                      target_file='target.c', target=name) for name in ('first', 'second')]
+
+        def execute(args):
+            if args.target == 'first':
+                harness = args.output.with_name(args.output.name + '.harness')
+                harness.mkdir()
+                (harness / 'state.json').write_text(json.dumps(dict(stage='failed', attempts=1)))
+                raise RuntimeError('Automatic harness validation failed')
+            return dict(groups={'baseline': dict(real_replays=1),
+                                'policy': dict(real_replays=1)},
+                        coverage_comparison={'changed_lines_delta': 0})
+
+        with patch('examples.online_summary.run_auto_batch.run', side_effect=execute) as online:
+            rows = run_cases(cases, output, Path('/tmp/klee'))
+        self.assertEqual(online.call_count, 2)
+        self.assertEqual([row['status'] for row in rows], ['harness_rejected', 'completed'])
+        self.assertEqual(json.loads((output / 'summary.json').read_text())['cases'], rows)
+
     def test_compiled_adoption_requires_klee_load_evidence(self):
         events = [dict(site=2, variant=0, adopted=True),
                   dict(site=3, variant=1, adopted=True),
@@ -112,6 +183,33 @@ class OnlineAutoTests(unittest.TestCase):
         self.assertNotIn('missing_allocator', pruned)
         self.assertTrue((build / 'native').is_file())
 
+    @unittest.skipUnless(shutil.which('clang-13') and shutil.which('opt-13') and
+                         Path('/snap/klee/current/usr/local/lib').is_dir(),
+                         'LLVM 13 and KLEE runtime required')
+    def test_online_build_keeps_translation_unit_header_paths_separate(self):
+        source = self.root / 'header-source'
+        for directory in ('target', 'dependency', 'generated'):
+            (source / directory).mkdir(parents=True)
+        (source / 'target/config.h').write_text('#define TARGET_VALUE 1\n')
+        (source / 'generated/config.h').write_text('#define DEPENDENCY_VALUE 2\n')
+        (source / 'target/target.c').write_text(
+            '#include "config.h"\nint process(void) { return TARGET_VALUE; }\n')
+        (source / 'dependency/dependency.c').write_text(
+            '#include "config.h"\nint helper(void) { return DEPENDENCY_VALUE; }\n')
+        (source / 'harness.c').write_text('int process(void); int helper(void); '
+                                          'int main(void) { return process() + helper(); }\n')
+        output = self.root / 'header-result'
+        output.mkdir()
+        flags = {'target/target.c': ['-I' + str(source / 'target')],
+                 'dependency/dependency.c': ['-I' + str(source / 'generated')],
+                 'harness.c': []}
+        build = compile_experiment(source, output,
+                                   ['target/target.c', 'dependency/dependency.c', 'harness.c'],
+                                   'harness.c', [], 'clang-13',
+                                   Path('/snap/klee/current/usr/local'), [], [], typed=True,
+                                   compiled_c=True, source_cflags=flags)
+        self.assertTrue((build / 'native').is_file())
+
     def test_mismatched_translation_unit_flags_are_rejected(self):
         rows = json.loads(self.database.read_text())
         rows[1]['arguments'].insert(2, '-DOTHER=1')
@@ -160,13 +258,99 @@ class OnlineAutoTests(unittest.TestCase):
         self.assertEqual(source_closure(entries, self.repo, 'target.c', entry_symbol='process'),
                          ['target.c', 'helper.c'])
 
+    @unittest.skipUnless(all(shutil.which(tool) for tool in
+                         ('clang-13', 'llvm-nm-13', 'llvm-link-13', 'opt-13')),
+                         'LLVM 13 required')
+    def test_constructor_in_direct_dependency_adds_its_own_source_closure(self):
+        (self.repo / 'target.c').write_text(
+            'int helper_read(void); int process(void) { return helper_read(); }\n')
+        (self.repo / 'helper.c').write_text(
+            'int helper_read(void) { return 1; }\n'
+            'int suffix_check(void); int helper_alloc(void) { return suffix_check(); }\n')
+        (self.repo / 'suffix.c').write_text('int suffix_check(void) { return 0; }\n')
+        rows = json.loads(self.database.read_text())
+        rows.append(dict(directory=str(self.repo), file=str(self.repo / 'suffix.c'),
+                         arguments=['clang-13', '-Iinclude', '-DTESTING=1', '-std=c11',
+                                    '-c', 'suffix.c', '-o', 'suffix.c.o']))
+        self.database.write_text(json.dumps(rows))
+        for name in ('target.c', 'helper.c', 'suffix.c'):
+            subprocess.run(['clang-13', '-c', str(self.repo / name), '-o',
+                            str(self.repo / (name + '.o'))], check=True, capture_output=True)
+        entries = compilation_entries(self.database)
+        self.assertEqual(source_closure(entries, self.repo, 'target.c', entry_symbol='process'),
+                         ['target.c', 'helper.c'])
+        self.assertEqual(source_closure(entries, self.repo, 'target.c', entry_symbol='process',
+                                        include_entry_constructors=True),
+                         ['target.c', 'helper.c', 'suffix.c'])
+        base = {self.repo / 'target.c', self.repo / 'helper.c'}
+        oversized = base | {self.repo / ('extra' + str(index) + '.c') for index in range(5)}
+        with patch('examples.online_summary.run_auto.reachable_source_closure',
+                   side_effect=[base, oversized]):
+            self.assertEqual(source_closure(entries, self.repo, 'target.c',
+                                            entry_symbol='process', include_entry_constructors=True),
+                             ['target.c', 'helper.c'])
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in
+                         ('clang-13', 'llvm-nm-13', 'llvm-link-13', 'opt-13')),
+                         'LLVM 13 required')
+    def test_constructor_in_target_file_adds_its_dependencies(self):
+        (self.repo / 'target.c').write_text(
+            'int setup_helper(void); int item_add(void) { return 1; } '
+            'int item_new(void) { return setup_helper(); } '
+            'void item_free(void) {}\n')
+        (self.repo / 'helper.c').write_text('int setup_helper(void) { return 0; }\n')
+        for name in ('target.c', 'helper.c'):
+            subprocess.run(['clang-13', '-c', str(self.repo / name), '-o',
+                            str(self.repo / (name + '.o'))], check=True, capture_output=True)
+        entries = compilation_entries(self.database)
+        self.assertEqual(source_closure(entries, self.repo, 'target.c',
+                                        entry_symbol='item_add'), ['target.c'])
+        self.assertEqual(source_closure(entries, self.repo, 'target.c',
+                                        entry_symbol='item_add',
+                                        include_entry_constructors=True),
+                         ['target.c', 'helper.c'])
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in
+                         ('clang-13', 'llvm-nm-13', 'llvm-link-13', 'opt-13')),
+                         'LLVM 13 required')
+    def test_libgit2_runtime_setup_dependencies_join_target_closure(self):
+        sources = {
+            'target.c': 'void *git__malloc(void); void git_error_set(void); '
+                        'int process(void) { git_error_set(); return git__malloc() != 0; }\n',
+            'src/util/alloc.c': 'int git_stdalloc_init_allocator(void); '
+                                'void *git__malloc(void) { return 0; } '
+                                'int git_allocator_global_init(void) { return git_stdalloc_init_allocator(); }\n',
+            'src/util/errors.c': 'int git_runtime_shutdown_register(void); '
+                                 'void git_error_set(void) {} '
+                                 'int git_error_global_init(void) { return git_runtime_shutdown_register(); }\n',
+            'src/util/runtime.c': 'int git_allocator_global_init(void); int git_error_global_init(void); '
+                                  'int git_runtime_shutdown_register(void) { return 0; } '
+                                  'int git_runtime_init(void) { return git_allocator_global_init() + git_error_global_init(); }\n',
+            'src/util/allocators/stdalloc.c': 'int git_stdalloc_init_allocator(void) { return 0; }\n',
+        }
+        rows = []
+        for name, content in sources.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+            object_name = name.replace('/', '_') + '.o'
+            subprocess.run(['clang-13', '-c', str(path), '-o', str(self.repo / object_name)],
+                           check=True, capture_output=True)
+            rows.append(dict(directory=str(self.repo), file=str(path),
+                             arguments=['clang-13', '-std=c11', '-c', str(path), '-o', object_name]))
+        self.database.write_text(json.dumps(rows))
+        result = source_closure(compilation_entries(self.database), self.repo,
+                                'target.c', entry_symbol='process',
+                                include_entry_constructors=True)
+        self.assertEqual(set(result), set(sources))
+
     def test_validated_harness_is_passed_to_online_runner(self):
         output = self.root / 'result'
         harness = output.with_name(output.name + '.harness')
         args = Namespace(output=output, repo=self.repo, commit=self.commit,
                          compile_commands=self.database, sources=['target.c', 'helper.c'],
                          target_file='target.c', target='process', ldflag=[], budget=180,
-                         max_requests=2, klee=Path('/tmp/klee'))
+                         max_requests=2, klee=Path('/tmp/klee'), harness_max_attempts=5)
         builder = unittest.mock.MagicMock()
         builder.out = harness
         builder.state = {'seconds': 12.5, 'validation': {'coverage': {
@@ -190,6 +374,8 @@ class OnlineAutoTests(unittest.TestCase):
         self.assertEqual(result['automatic_harness']['probe_changed_lines_hit'], 0)
         self.assertEqual(result['automatic_harness']['probe_changed_lines_total'], 2)
         capability.assert_called_once_with(args.klee)
+        self.assertEqual(builder.prepare.call_args.args[1],
+                         {'harness_options': {'max_attempts': 5}})
         self.assertEqual(online.call_args.kwargs['generic_config']['max_parameters'], 16)
         self.assertEqual(online.call_args.kwargs['harness_source'], harness / 'harness.c')
         self.assertEqual(online.call_args.kwargs['typed'], True)
@@ -284,7 +470,13 @@ class OnlineAutoTests(unittest.TestCase):
         try:
             with patch.dict(os.environ, environment):
                 report = run(args)
+                reuse_args = Namespace(**vars(args))
+                reuse_args.output = self.root / 'full-auto-reuse'
+                reuse_args.validated_harness = args.output.with_name(args.output.name + '.harness')
+                reused = run(reuse_args)
             self.assertTrue(report['automatic_harness']['validated'])
+            self.assertTrue(reused['automatic_harness']['reused'])
+            self.assertGreater(reused['groups']['policy']['real_replays'], 0)
             self.assertGreater(report['runtime_selection']['stub_uses'], 0)
             self.assertGreater(report['groups']['policy']['real_replays'], 0)
             self.assertTrue(any('Generate a bounded C harness' in item

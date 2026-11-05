@@ -6,6 +6,11 @@
  * pointer addresses and uninitialized structure padding. */
 #ifdef ODA_NATIVE
 #include <stdio.h>
+extern void __llvm_profile_reset_counters(void);
+static inline void oda_harness_measure_begin(void)
+{
+    __llvm_profile_reset_counters();
+}
 static inline void oda_observe(const void *data, size_t length)
 {
     const unsigned char *p = (const unsigned char *)data;
@@ -14,6 +19,7 @@ static inline void oda_observe(const void *data, size_t length)
     putchar('\n');
 }
 #else
+static inline void oda_harness_measure_begin(void) {}
 static inline void oda_observe(const void *data, size_t length)
 {
     (void)data;

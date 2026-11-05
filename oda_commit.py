@@ -485,12 +485,12 @@ class Runner:
             raise RuntimeError('No real replay profiles: ' + label)
         merged = directory / 'coverage.profdata'
         self.command([self.config['llvm_profdata'], 'merge', '-sparse', *profiles, '-o', merged], label + '-merge')
-        row = self.command([self.config['llvm_cov'], 'export', binary, '-instr-profile=' + str(merged),
-                            '-name=' + self.config['target']], label + '-export')
-        exported = json.loads(row['stdout'])
-        save(directory / 'coverage.json', exported)
         target = next(f for f in self.state['functions'] if f['key'] == self.state['target_key'])
         source = str((self.source / target['file']).resolve())
+        row = self.command([self.config['llvm_cov'], 'export', binary, '-instr-profile=' + str(merged),
+                            '-name=' + self.config['target'], source], label + '-export')
+        exported = json.loads(row['stdout'])
+        save(directory / 'coverage.json', exported)
         files = [f for datum in exported['data'] for f in datum['files'] if str(Path(f['filename']).resolve()) == source]
         if len(files) != 1:
             raise RuntimeError('Target coverage mapping not found')

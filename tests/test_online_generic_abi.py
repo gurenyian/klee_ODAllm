@@ -13,7 +13,9 @@ import unittest
 from unittest.mock import patch
 
 from examples.online_summary.dynamic import discover, instrument
-from examples.online_summary.generic_abi import configuration, describe, primitive_type, require_runtime
+from examples.online_summary.generic_abi import (configuration, describe, instrument_body,
+                                                 primitive_type, require_runtime,
+                                                 validate_context)
 from examples.online_summary.run_dynamic import experiment
 from examples.online_summary.typed_request import validate_literal_byte_indices
 
@@ -62,6 +64,22 @@ int main(void)
 
 
 class DescriptorTests(unittest.TestCase):
+    def test_hidden_state_requires_writable_live_object(self):
+        candidate = dict(generic_signature=dict(parameters=[
+            dict(index=0, kind='pointer', state_symbol='state')]))
+        context = ('generic_abi_version: 1\ninput_binding: generic_arguments\n'
+                   'argument_count: 1\nargument[0].expr: 100\n'
+                   'argument[0].binding: object\nargument[0].offset: 0\n'
+                   'argument[0].remaining: 4\nargument[0].readonly: 0\n'
+                   'binding_complete: true\n')
+        validate_context(context, candidate)
+        for altered in (context.replace('readonly: 0', 'readonly: 1'),
+                        context.replace('offset: 0', 'offset: 1'),
+                        context.replace('remaining: 4', 'remaining: 0')):
+            with self.subTest(altered=altered), self.assertRaisesRegex(
+                    ValueError, 'hidden state|Hidden state'):
+                validate_context(altered, candidate)
+
     def test_literal_byte_indices_respect_live_object_bound_through_alias(self):
         candidate = dict(generic_signature=dict(parameters=[
             dict(index=0, name='value', kind='pointer', pointee='char')]))
@@ -84,6 +102,8 @@ class DescriptorTests(unittest.TestCase):
         aliases = {'int64_t': '__int64_t', '__int64_t': 'long int'}
         self.assertEqual(primitive_type('const int64_t *', aliases)['c_type'], 'const long *')
         self.assertEqual(primitive_type('unsigned char', {})['kind'], 'integer')
+        self.assertEqual(primitive_type('bool', {})['c_type'], '_Bool')
+        self.assertEqual(primitive_type('const bool *', {})['c_type'], 'const _Bool *')
         self.assertEqual(primitive_type('struct Buffer *', {})['c_type'], 'struct Buffer *')
         self.assertTrue(primitive_type('git_zstream *', {'git_zstream': 'git_zstream'})['aggregate'])
         for spelling in ('int **', 'double', 'volatile int *', 'int (*)(int)'):
@@ -95,13 +115,51 @@ class DescriptorTests(unittest.TestCase):
             with self.subTest(type=spelling), self.assertRaises(ValueError):
                 describe({'type': {'qualType': spelling}, 'inner': []}, {})
 
-    def test_va_list_state_is_not_treated_as_a_plain_struct_pointer(self):
-        for original in ('va_list', 'struct __va_list_tag *'):
-            node = {'type': {'qualType': 'void (' + original + ')'}, 'inner': [
-                {'kind': 'ParmVarDecl', 'name': 'args', 'type': {
-                    'qualType': original, 'desugaredQualType': 'struct __va_list_tag *'}}]}
-            with self.subTest(original=original), self.assertRaisesRegex(ValueError, 'va_list state'):
-                describe(node, {})
+    def test_sysv_va_list_requires_live_cursor_and_argument_storage(self):
+        node = {'type': {'qualType': 'void (va_list)'}, 'inner': [
+            {'kind': 'ParmVarDecl', 'name': 'args', 'type': {
+                'qualType': 'va_list', 'desugaredQualType': 'struct __va_list_tag *'}}]}
+        signature = describe(node, {})
+        self.assertTrue(signature['parameters'][0]['va_list_state'])
+        candidate = {'generic_signature': signature}
+        context = ('generic_abi_version: 1\ninput_binding: generic_arguments\n'
+                   'argument_count: 1\nargument[0].expr: 1\n'
+                   'argument[0].binding: object\nargument[0].offset: 0\n'
+                   'argument[0].remaining: 24\nargument[0].readonly: 0\n'
+                   'argument[0].field[2].binding: object\n'
+                   'argument[0].field[3].binding: null\n'
+                   'binding_complete: true\n'
+                   'nested_pointer_capture_complete: true\n')
+        validate_context(context, candidate)
+        for broken in (context.replace('field[2].binding: object',
+                                       'field[2].binding: unresolved'),
+                       context.replace('nested_pointer_capture_complete: true',
+                                       'nested_pointer_capture_complete: false')):
+            with self.assertRaisesRegex(ValueError, 'va_list'):
+                validate_context(broken, candidate)
+        node['inner'][0]['type']['desugaredQualType'] = 'void *'
+        with self.assertRaisesRegex(ValueError, 'unsupported va_list state'):
+            describe(node, {})
+
+    def test_variadic_adapter_passes_a_real_va_list_and_closes_it(self):
+        node = {'type': {'qualType': 'int (const char *, ...)'}, 'variadic': True,
+                'inner': [{'kind': 'ParmVarDecl', 'name': 'format',
+                           'type': {'qualType': 'const char *'}}]}
+        signature = describe(node, {})
+        body = instrument_body(dict(id=0, source='int format_value(const char *format, ...)',
+                                    name='format_value', return_type='int',
+                                    generic_signature=signature)).decode()
+        self.assertIn('va_start(oda_generic_0_varargs, format)', body)
+        self.assertEqual(body.count('va_end(oda_generic_0_varargs)'), 2)
+        self.assertIn('oda_online_generic_context_0(512u, 2048u, format, oda_generic_0_varargs)',
+                      body)
+        if shutil.which('clang-13'):
+            source = ('#include <stdarg.h>\n'
+                      'void oda_online_stub_used(unsigned);\n'
+                      'int format_value(const char *format, ...) {' + body +
+                      'return 0; }\n')
+            subprocess.run(['clang-13', '-std=c11', '-fsyntax-only', '-x', 'c', '-'],
+                           input=source, text=True, check=True, capture_output=True)
 
     def test_old_runtime_is_rejected_before_experiment(self):
         with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0, 'old klee', '')):
@@ -111,6 +169,204 @@ class DescriptorTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('clang-13'), 'Clang 13 required')
 class DiscoveryTests(unittest.TestCase):
+    def test_outermost_candidates_keep_transitive_effect_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'target.c').write_text(
+                'int outer(int);\nint process(int x) { if (outer(x) == 2) return 1; return 0; }\n')
+            (root / 'dependency.c').write_text(
+                'int leaf(int x) { return x + 1; }\n'
+                'int inner(int x) { return leaf(x); }\n'
+                'int outer(int x) { return inner(x); }\n')
+            functions, candidates = discover(
+                root, ['target.c', 'dependency.c'], 'target.c::process',
+                {'target.c': [2]}, typed=True, compiled_c=True,
+                generic_config={}, outermost_only=True)
+            self.assertEqual([candidate['name'] for candidate in candidates], ['outer'])
+            self.assertEqual(list(candidates[0]['support_sources']),
+                             ['dependency.c::inner'])
+            self.assertEqual(candidates[0]['effect_inventory'][
+                'nonlocal_or_external_effects'], [])
+            self.assertEqual({function['name'] for function in functions
+                              if function['reachable']},
+                             {'process', 'outer', 'inner', 'leaf'})
+            (root / 'dependency.c').write_text(
+                'int external(int);\n'
+                'int leaf(int x) { return x + external(x); }\n'
+                'int inner(int x) { return leaf(x); }\n'
+                'int outer(int x) { return inner(x); }\n')
+            functions, candidates = discover(
+                root, ['target.c', 'dependency.c'], 'target.c::process',
+                {'target.c': [2]}, typed=True, compiled_c=True,
+                generic_config={}, outermost_only=True)
+            self.assertEqual(candidates, [])
+            self.assertEqual(next(function for function in functions
+                                  if function['name'] == 'outer')['generic_abi_rejection'],
+                             'outer summary has unbound transitive state or external effects')
+
+    def test_no_thread_tls_fallback_binds_mutable_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src/util').mkdir(parents=True)
+            (root / 'target.c').write_text('''int git_tlsdata_set(int, void *);
+int dispatch(int key, void *value) { return git_tlsdata_set(key, value); }
+int process(int key, void *value) {
+    return dispatch(key, value);
+}
+''')
+            path = root / 'src/util/thread.c'
+            path.write_text('''typedef struct {
+    void *value;
+    void (*destroy_fn)(void *);
+} tlsdata_value;
+static tlsdata_value tlsdata_values[16];
+static int tlsdata_cnt = 0;
+int git_tlsdata_set(int key, void *value) {
+    if (key < 0 || key > tlsdata_cnt) return -1;
+    tlsdata_values[key].value = value;
+    return 0;
+}
+''')
+            names = ['target.c', 'src/util/thread.c']
+            functions, candidates = discover(root, names, 'target.c::process', {'target.c': [4]},
+                                     typed=True, compiled_c=True, generic_config={})
+            candidate, = candidates
+            self.assertEqual(candidate['name'], 'git_tlsdata_set')
+            self.assertEqual(candidate['bound_state'], ['tlsdata_values', 'tlsdata_cnt'])
+            self.assertEqual(candidate['summary_mode'], 'bound_explicit_state')
+            self.assertEqual(next(function for function in functions
+                                  if function['name'] == 'dispatch')['generic_abi_rejection'],
+                             'speculative ancestor shadowed by bound state candidate')
+            self.assertEqual(len(candidate['generic_signature']['parameters']), 4)
+            instrument(root, names, candidates, root / 'policy', typed=True, compiled_c=True)
+            policy = (root / 'policy/src/util/thread.c').read_text()
+            self.assertIn('tlsdata_values, &tlsdata_cnt', policy)
+            subprocess.run(['clang-13', '-DODA_POLICY', '-Iexamples/online_summary',
+                            '-fsyntax-only', str(root / 'policy/src/util/thread.c')],
+                           capture_output=True, check=True)
+            path.write_text(path.read_text().replace('key > tlsdata_cnt',
+                                                     'key >= tlsdata_cnt'))
+            _, rejected = discover(root, names, 'target.c::process', {'target.c': [4]},
+                                   typed=True, compiled_c=True, generic_config={})
+            self.assertNotIn('git_tlsdata_set', [row['name'] for row in rejected])
+
+    def test_leaf_global_fallback_is_guarded_before_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'target.c').write_text('''struct Buffer { char *ptr; unsigned size; };
+void clear(struct Buffer *);
+int process(struct Buffer *buffer) { clear(buffer); return buffer->size; }
+''')
+            (root / 'dependency.c').write_text('''struct Buffer { char *ptr; unsigned size; };
+static char empty[1];
+void clear(struct Buffer *buffer) {
+    buffer->size = 0;
+    if (!buffer->ptr) { buffer->ptr = empty; }
+    if (buffer->ptr) buffer->ptr[0] = 0;
+}
+''')
+            _, candidates = discover(root, ['target.c', 'dependency.c'],
+                                     'target.c::process', {'target.c': [3]},
+                                     typed=True, compiled_c=True, generic_config={})
+            candidate, = candidates
+            self.assertEqual(candidate['name'], 'clear')
+            self.assertEqual(candidate['online_precondition'], 'buffer->ptr')
+            instrument(root, ['target.c', 'dependency.c'], candidates, root / 'policy',
+                       typed=True, compiled_c=True)
+            policy = (root / 'policy/dependency.c').read_text()
+            self.assertLess(policy.index('if (buffer->ptr)'),
+                            policy.index('oda_online_generic_request(0u'))
+            subprocess.run(['clang-13', '-DODA_POLICY', '-Iexamples/online_summary', '-fsyntax-only',
+                            str(root / 'policy/dependency.c')], check=True)
+            (root / 'dependency.c').write_text((root / 'dependency.c').read_text().replace(
+                'if (!buffer->ptr) { buffer->ptr = empty; }', 'buffer->ptr = empty;'))
+            _, unsafe = discover(root, ['target.c', 'dependency.c'],
+                                 'target.c::process', {'target.c': [3]},
+                                 typed=True, compiled_c=True, generic_config={})
+            self.assertEqual(unsafe, [])
+
+    def test_bool_signature_and_effect_inventory_keep_ownership_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'target.c').write_text('''struct Buffer { char *ptr; unsigned size; };
+int grow(struct Buffer *, unsigned, bool);
+int process(struct Buffer *buffer, unsigned size, bool mark) {
+    return grow(buffer, size, mark) < 0 ? 1 : 0;
+}
+'''.replace('struct Buffer', '#include <stdbool.h>\nstruct Buffer', 1))
+            (root / 'dependency.c').write_text('''#include <stdbool.h>
+#include <stdlib.h>
+struct Buffer { char *ptr; unsigned size; };
+int grow(struct Buffer *buffer, unsigned size, bool mark) {
+    char *next = realloc(buffer->ptr, size);
+    if (!next) return mark ? -1 : 0;
+    buffer->ptr = next;
+    buffer->size = size;
+    return 0;
+}
+''')
+            functions, candidates = discover(root, ['target.c', 'dependency.c'],
+                                             'target.c::process', {'target.c': [4]},
+                                             typed=True, compiled_c=True, generic_config={})
+            self.assertEqual(candidates, [])
+            grow = next(function for function in functions if function['name'] == 'grow')
+            self.assertEqual(grow['generic_abi_rejection'],
+                             'allocator-owned aggregate pointer state exceeds generic ABI v1')
+
+    def test_effect_inventory_lists_parameter_writes_and_unbound_calls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'target.c').write_text('''struct State { unsigned value; };
+int update(struct State *, unsigned);
+int process(struct State *state, unsigned input) {
+    return update(state, input) == 0 && state->value == 3 ? 1 : 0;
+}
+''')
+            (root / 'dependency.c').write_text('''struct State { unsigned value; };
+extern void observe(unsigned);
+int update(struct State *state, unsigned input) {
+    state->value = input;
+    observe(input);
+    return 0;
+}
+''')
+            _, candidates = discover(root, ['target.c', 'dependency.c'],
+                                     'target.c::process', {'target.c': [4]},
+                                     typed=True, compiled_c=True, generic_config={})
+            inventory = next(candidate['effect_inventory'] for candidate in candidates
+                             if candidate['name'] == 'update')
+            self.assertTrue(any(write['target'] == 'state->value' and
+                                write['formal_references'] == ['state']
+                                for write in inventory['direct_memory_writes']))
+            self.assertTrue(any('observe' in row['names']
+                                for row in inventory['nonlocal_or_external_effects']))
+
+    def test_active_enum_list_excludes_disabled_header_branch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'mode.h').write_text('''typedef enum {
+#ifdef ENABLE_OTHER_MODE
+    MODE_A = 1, MODE_B = 2
+#else
+    MODE_A = 1
+#endif
+} mode_t;
+''')
+            (root / 'target.c').write_text('''#include "mode.h"
+int decode(int);
+int process(int mode) { return decode(mode) == MODE_A ? 1 : 0; }
+''')
+            (root / 'dependency.c').write_text('''#include "mode.h"
+static int helper(int mode) { return mode; }
+int decode(int mode) { return helper(mode); }
+''')
+            _, candidates = discover(root, ['target.c', 'dependency.c'],
+                                     'target.c::process', {'target.c': [3]},
+                                     typed=True, compiled_c=True, generic_config={})
+            candidate = next(candidate for candidate in candidates if candidate['name'] == 'decode')
+            self.assertIn('MODE_A', candidate['active_enum_constants'])
+            self.assertNotIn('MODE_B', candidate['active_enum_constants'])
+
     def test_same_translation_unit_dependency_is_not_protected_by_filename(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

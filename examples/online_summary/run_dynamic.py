@@ -1,5 +1,6 @@
 """Run AST-discovered, reach-triggered dependency summaries with KLEE."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -45,6 +46,61 @@ def compare_coverage(groups):
                 causal_attribution='aggregate coverage does not attribute lines to a particular stub')
 
 
+def workflow_diagnostics(selection_audit, candidates, trace, events, adopted, groups, comparison):
+    requests = [row['site'] for row in trace if row['decision'] == 'request']
+    reached = {row['site'] for row in trace}
+    uses = sum(row['decision'] == 'stub_used' for row in trace)
+    site_activity = [dict(key=candidate['key'], reached=index in reached,
+                          requests=requests.count(index), loaded=adopted.count(index),
+                          uses=sum(row['decision'] == 'stub_used' and row['site'] == index
+                                   for row in trace))
+                     for index, candidate in enumerate(candidates) if index in reached]
+    reasons = Counter(row['reason'] for row in selection_audit if row['reason'] != 'selected')
+    counts = dict(repository_dependencies_scanned=len(selection_audit),
+                  eligible_dependencies=len(candidates), reached_sites=len(reached),
+                  summary_requests=len(requests), model_attempts=sum(
+                      len(event.get('attempts', [])) for event in events),
+                  model_accepted=sum(bool(event.get('adopted')) for event in events),
+                  stubs_loaded=len(adopted), stub_uses=uses,
+                  valid_replays={name: group['real_replays'] for name, group in groups.items()},
+                  changed_lines_hit={name: (group['coverage'] or {}).get('changed_lines_hit', 0)
+                                     for name, group in groups.items()},
+                  changed_lines_total=(groups['baseline']['coverage'] or {}).get('changed_lines_total'))
+    klee_errors = {name: group.get('klee', {}).get('errors', [])
+                   for name, group in groups.items() if group.get('klee', {}).get('errors')}
+    if klee_errors:
+        stage, action = 'klee_error', 'Inspect KLEE error files and the reported target line before comparing coverage.'
+    elif not all(group['real_replays'] for group in groups.values()):
+        stage, action = 'replay_incomplete', 'Inspect KLEE and native replay errors before comparing coverage.'
+    elif (counts['changed_lines_total'] and all(
+            hit == counts['changed_lines_total'] for hit in counts['changed_lines_hit'].values())):
+        stage, action = 'changed_region_covered', 'This harness already covers all changed lines in both groups.'
+    elif not candidates:
+        stage, action = 'no_eligible_dependency', 'Inspect selection_audit reasons and target dependency signatures.'
+    elif not reached:
+        stage, action = 'candidate_not_reached', 'Improve source-backed harness inputs or setup to reach a candidate call.'
+    elif not requests:
+        stage, action = 'request_not_triggered', 'Inspect selection trace for budget or context decisions.'
+    elif not adopted:
+        stage, action = 'stub_not_loaded', 'Inspect event preflight reasons; original dependency was used.'
+    elif not uses:
+        stage, action = 'stub_loaded_unused', 'Inspect runtime binding and loader decisions at the reached site.'
+    elif comparison['policy_only_changed_lines']:
+        stage, action = 'new_coverage_observed', 'Confirm uncensored matched budgets and repeat the original-code replay.'
+    else:
+        stage, action = 'used_without_new_coverage', 'Inspect uncovered changed branches and harness input/state mapping.'
+    return dict(stage=stage, next_action=action, counts=counts,
+                site_activity=site_activity,
+                uncovered_changed_lines={name: sorted(set((group['coverage'] or {}).get(
+                    'changed_lines', [])) - set((group['coverage'] or {}).get(
+                    'changed_lines_covered', []))) for name, group in groups.items()},
+                selection_rejections=dict(reasons.most_common()),
+                klee_errors=klee_errors,
+                request_failures=dict(Counter(event.get('reason', event.get('failure'))
+                    for event in events if not event.get('adopted'))),
+                censored=any(group['censored'] for group in groups.values()))
+
+
 def demo_checkout(source, stub=False, stress_demo=False, complex_demo=False):
     source.mkdir()
     fixture = ('complex_fixture' if complex_demo else 'stress_fixture' if stress_demo else
@@ -87,7 +143,8 @@ def compile_experiment(source, output, names, harness, candidates, clang, klee_r
     if not stub and not typed:
         reference_driver(candidates, build / 'reference_driver.c')
     includes = ['-I' + str(ROOT / 'include'), '-I' + str(klee_root / 'include'), '-I' + str(EXAMPLE),
-                *['-I' + str(source / Path(name).parent) for name in names]]
+                *(['-I' + str(source / Path(name).parent) for name in names]
+                  if source_cflags is None else [])]
     for group in ('baseline', 'policy'):
         objects = []
         for index, name in enumerate(names):
@@ -101,7 +158,11 @@ def compile_experiment(source, output, names, harness, candidates, clang, klee_r
             objects.append(bitcode)
         linked = build / (group + '-linked.bc')
         command(['llvm-link-13', *objects, '-o', linked])
-        command(['opt-13', '-internalize', '-internalize-public-api-list=main',
+        public_api = ['main']
+        if group == 'policy' and any(candidate.get('state_binding_kind') == 'git_str_init'
+                                     for candidate in candidates):
+            public_api.extend(('oda_online_owned_realloc', 'oda_online_owned_free'))
+        command(['opt-13', '-internalize', '-internalize-public-api-list=' + ','.join(public_api),
                  '-globaldce', linked, '-o', build / (group + '.bc')])
     native_objects = []
     for index, name in enumerate(names):
@@ -128,7 +189,8 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                target_file='target.c', target='process', cflags=(), ldflags=(),
                min_hits=2, max_requests=None, state_aware_klee=None, symbolic_expression=None,
                stub=False, stress_demo=False, complex_demo=False, typed=False,
-               compiled_c=False, harness_source=None, source_cflags=None, generic_config=None):
+               compiled_c=False, harness_source=None, source_cflags=None, generic_config=None,
+               focus_candidate=None, outermost_only=False):
     if output.exists():
         raise ValueError('Use a new output directory')
     if max_requests is None:
@@ -186,7 +248,17 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                                      target_file + '::' + target, changes, clang,
                                      shared_changes, modified_files, stub, typed,
                                      [*cflags, *['-I' + str(source / Path(name).parent) for name in names]],
-                                     compiled_c, source_cflags, generic_config)
+                                     compiled_c, source_cflags, generic_config,
+                                     outermost_only=outermost_only)
+    direct_keys = set(next(function for function in functions
+                           if function['key'] == target_file + '::' + target)['edges'])
+    eligible_keys = {candidate['key'] for candidate in candidates}
+    if focus_candidate is not None:
+        focused = [candidate for candidate in candidates if candidate['key'] == focus_candidate]
+        if len(focused) != 1:
+            raise ValueError('Focused candidate is not eligible: ' + focus_candidate)
+        candidates = focused
+        candidates[0]['id'] = 0
     changed_target = next(function for function in functions if function['key'] == target_file + '::' + target)
     if not changed_target['changed']:
         raise ValueError('Target function has no changed lines')
@@ -194,14 +266,22 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         raise ValueError('No supported internal dependency candidates')
     if len(candidates) > 64:
         raise ValueError('The bounded runtime hook supports at most 64 candidates')
+    measurement_gate = bool(harness_source is not None and
+        'int oda_harness_measure_active = 0;' in Path(harness_source).read_text(encoding='utf-8'))
+    for candidate in candidates:
+        candidate['measurement_gate'] = measurement_gate
     selection_audit = []
     if typed:
         selected = {candidate['key']: candidate for candidate in candidates}
         for function in functions:
             if function['key'] == changed_target['key'] or not function['reachable']:
                 continue
+            if outermost_only and function['key'] not in direct_keys:
+                continue
             reason = ('selected' if function['key'] in selected else
-                      'modified dependency subtree or shared header' if function['protected'] else
+                      'excluded by focus' if focus_candidate is not None and
+                      function['key'] in eligible_keys else
+                      'modified dependency subtree' if function['protected'] else
                       'changed file' if generic_config is None and function['file'] in modified_files else
                       'no relevant changed-target data/control flow' if not function['relevant_reasons'] else
                       'no internal or external callee' if generic_config is not None and
@@ -236,7 +316,8 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                 header = ((source / candidate['file']).parent / match[1]).resolve()
                 if header.is_file() and header.is_relative_to(source.resolve()):
                     declarations.append(header.read_text(encoding='utf-8', errors='replace')[:8192])
-            candidate['type_declarations'] = '\n'.join(declarations)[:16384]
+            candidate['type_declarations'] = '\n'.join(
+                [*candidate['local_type_declarations'], *declarations])[:16384]
         if stub:
             candidate['proof_cflags'] = list(cflags)
     save(output / 'site-inventory.json', candidates)
@@ -251,6 +332,8 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         environment['LD_LIBRARY_PATH'] = str(snap_libraries) + (os.pathsep + previous if previous else '')
     klee = str(state_aware_klee) if state_aware_klee else os.environ.get('ODA_KLEE_BIN', str(klee_root / 'bin/klee'))
     baseline = execute_klee(output, build, 'baseline', budget, klee, environment)
+    site_request_cap = (max_requests if len(candidates) <= 1 else
+                        max(1, (max_requests + 1) // 2))
     policy_environment = dict(environment, LD_PRELOAD=str(build / 'dynamic_hook.so'),
                               ODA_ONLINE_REQUEST=str(EXAMPLE / ('typed_request.py' if typed else
                                                                 'stub_request.py' if stub else
@@ -262,6 +345,7 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                               ODA_ONLINE_TRACE=str(output / 'selection-trace.jsonl'),
                               ODA_ONLINE_SITE_COUNT=str(len(candidates)),
                               ODA_ONLINE_MAX_REQUESTS=str(max_requests),
+                              ODA_ONLINE_SITE_REQUEST_CAP=str(site_request_cap),
                               ODA_ONLINE_TIMEOUT_MS=str(min(60000, budget * 1000)))
     if typed:
         policy_environment['ODA_ONLINE_HARNESS'] = str(source / harness)
@@ -363,12 +447,18 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         status = ('passed' if adopted and all(event['validated'] for event in events)
                   else 'fallback' if requests else 'no_selection')
     report = dict(status=status, commit=commit, target=changed_target['key'],
+                  dependency_scope=('direct_target_callees' if outermost_only else
+                                    'transitive_reachable'),
+                  transitive_context_dependencies=sum(
+                      function['reachable'] and function['key'] != changed_target['key']
+                      for function in functions),
                   generic_abi_config=generic_config,
                   budget_seconds=budget, candidates=[candidate['key'] for candidate in candidates],
                   selection_audit=selection_audit if typed else None,
                   runtime_selection=dict(heuristic=('internal-callee call graph; first reached eligible site'
                                                      if stub or typed else 'reached candidate entry count'),
                                          min_hits=None if stub or typed else min_hits, max_requests=max_requests,
+                                         per_site_request_cap=site_request_cap if typed else None,
                                          reached_sites=sorted({row['site'] for row in trace}),
                                          requested_sites=requests, adopted_sites=adopted,
                                          loader_rejected_sites=loader_rejected,
@@ -401,6 +491,9 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                                 'typed memory effects limited to input bytes, int64 output, and endptr; no arbitrary C hot loading'
                                 if typed else 'restricted C-stub subset; no arbitrary C hot loading or general memory effects'
                                 if stub else 'no symbolic-memory-effect summaries or arbitrary C function replacement')])
+    report['workflow_diagnostics'] = workflow_diagnostics(
+        selection_audit, candidates, trace, events, adopted, groups,
+        report['coverage_comparison'])
     save(output / 'report.json', report)
     return report
 

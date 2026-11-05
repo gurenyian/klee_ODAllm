@@ -41,6 +41,8 @@ def primitive_type(spelling, aliases):
     parts = spelling.split('*')
     pointee_const = 'const' in parts[0].split()
     base = ' '.join(word for word in parts[0].split() if word not in ('const', 'restrict'))
+    if base == 'bool':
+        base = '_Bool'
     for original, replacement in (('unsigned long long int', 'unsigned long long'),
                                   ('long long int', 'long long'), ('unsigned long int', 'unsigned long'),
                                   ('long int', 'long'), ('unsigned short int', 'unsigned short'),
@@ -68,8 +70,7 @@ def describe(node, aliases, config=None):
     signature = node['type']['qualType']
     if not re.fullmatch(r'[^()]+\([^()]*\)', signature):
         raise ValueError('complex function declarator is not supported')
-    if node.get('variadic') or '...' in signature:
-        raise ValueError('variadic ABI is not supported')
+    variadic = bool(node.get('variadic') or '...' in signature)
     if '__attribute__' in signature or any(part.get('kind') in
             ('MSABIAttr', 'SysVABIAttr', 'StdCallAttr', 'FastCallAttr', 'VectorCallAttr')
             for part in node.get('inner', [])):
@@ -86,22 +87,36 @@ def describe(node, aliases, config=None):
         type_info = part['type']
         if any(re.search(r'\b(?:va_list|__builtin_va_list|__gnuc_va_list|__va_list_tag)\b',
                          type_info.get(key, '')) for key in ('qualType', 'desugaredQualType')):
-            raise ValueError('va_list state cannot be bound as an ordinary pointer')
-        parameter = primitive_type(type_info.get('desugaredQualType', type_info['qualType']), aliases)
+            if type_info.get('desugaredQualType') != 'struct __va_list_tag *':
+                raise ValueError('unsupported va_list state layout')
+            parameter = dict(c_type='va_list', kind='pointer',
+                             pointee='struct __va_list_tag', pointee_const=False,
+                             aggregate=True, va_list_state=True)
+        else:
+            parameter = primitive_type(type_info.get('desugaredQualType', type_info['qualType']), aliases)
         if parameter['kind'] == 'void':
             raise ValueError('void formal parameter')
         parameter.update(name=part['name'], original_type=type_info['qualType'], index=len(parameters))
         parameters.append(parameter)
+    if variadic:
+        if not parameters:
+            raise ValueError('variadic ABI needs a named last fixed parameter')
+        parameters.append(dict(c_type='va_list', kind='pointer',
+                               pointee='struct __va_list_tag', pointee_const=False,
+                               aggregate=True, va_list_state=True, variadic_pack=True,
+                               name='oda_varargs', original_type='va_list',
+                               index=len(parameters)))
     if len(parameters) > config['max_parameters']:
         raise ValueError('generic ABI parameter budget exceeded')
     return dict(version=1, result=result, parameters=parameters, limits=config,
+                variadic=variadic,
                 memory_scope='direct_pointees_only_not_transitive_state')
 
 
 def declaration(candidate, name=None):
     parameters = ', '.join(parameter['c_type'] + ' ' + parameter['name']
                            for parameter in candidate['generic_signature']['parameters']) or 'void'
-    return candidate['return_type'] + ' ' + (name or candidate['name']) + '(' + parameters + ')'
+    return candidate['return_type'] + ' ' + (name or candidate.get('stub_name', candidate['name'])) + '(' + parameters + ')'
 
 
 def instrument_body(candidate):
@@ -109,12 +124,14 @@ def instrument_body(candidate):
     signature = candidate['generic_signature']
     parameters = signature['parameters']
     types = [parameter['c_type'] for parameter in parameters]
-    values = [parameter['name'] for parameter in parameters]
+    values = [parameter.get('argument_expr', parameter['name']) for parameter in parameters]
     context_name = f'oda_online_generic_context_{site}'
     apply_name = f'oda_online_generic_apply_{site}'
     prefix = f'oda_generic_{site}_'
     while prefix in candidate['source']:
         prefix += '_'
+    if signature.get('variadic'):
+        values[-1] = prefix + 'varargs'
     limit = signature['limits']
     context_types = ', '.join(['unsigned', 'unsigned', *types])
     apply_types = ', '.join(['unsigned', *types, 'int *'])
@@ -125,15 +142,24 @@ def instrument_body(candidate):
     if candidate['return_type'] != 'void':
         invocation = f'{candidate["return_type"]} {prefix}result = ' + invocation
     return_value = '' if candidate['return_type'] == 'void' else ' ' + prefix + 'result'
+    precondition = candidate.get('online_precondition')
+    guard_open = f'if ({precondition}) {{\n' if precondition else ''
+    guard_close = '}\n' if precondition else ''
+    va_start = (f'va_list {prefix}varargs;\n'
+                f'va_start({prefix}varargs, {parameters[-2]["name"]});\n'
+                if signature.get('variadic') else '')
+    va_end = f'va_end({prefix}varargs);\n' if signature.get('variadic') else ''
     return (f'\n#ifdef ODA_POLICY\n{{\n'
             f'extern unsigned long long {context_name}({context_types});\n'
             f'extern {candidate["return_type"]} {apply_name}({apply_types});\n'
             'extern unsigned oda_online_generic_request(unsigned, unsigned long long);\n'
+            f'{guard_open}'
+            f'{va_start}'
             f'unsigned long long {prefix}sequence = {context_name}({context_arguments});\n'
             f'unsigned {prefix}slot = oda_online_generic_request({site}u, {prefix}sequence);\n'
             f'if ({prefix}slot) {{\nint {prefix}valid = 0;\n{invocation}\n'
-            f'if ({prefix}valid) {{\noda_online_stub_used({site}u);\nreturn{return_value};\n}}\n'
-            '}\n}\n#endif\n').encode()
+            f'if ({prefix}valid) {{\n{va_end}oda_online_stub_used({site}u);\nreturn{return_value};\n}}\n'
+            f'}}\n{va_end}{guard_close}}}\n#endif\n').encode()
 
 
 def validate_context(context, candidate):
@@ -152,14 +178,43 @@ def validate_context(context, candidate):
         if parameter['kind'] == 'pointer' and not re.search(
                 r'^' + re.escape(prefix) + r'\.binding: (object|null)$', context, re.M):
             raise ValueError('Missing generic pointer object binding: ' + prefix)
+        if parameter.get('state_symbol') and not all(re.search(
+                r'^' + re.escape(prefix) + r'\.' + field + r': ' + value + r'$',
+                context, re.M) for field, value in
+                (('binding', 'object'), ('offset', '0'), ('readonly', '0'))):
+            raise ValueError('Mutable hidden state is not bound: ' + parameter['state_symbol'])
+        if parameter.get('state_symbol') and not re.search(
+                r'^' + re.escape(prefix) + r'\.remaining: [1-9]\d*$', context, re.M):
+            raise ValueError('Hidden state has no captured storage: ' + parameter['state_symbol'])
+        if parameter.get('va_list_state'):
+            if not all(re.search(r'^' + re.escape(prefix) + r'\.' + field + r': ' + value + r'$',
+                                 context, re.M) for field, value in
+                       (('binding', 'object'), ('offset', '0'), ('readonly', '0'))):
+                raise ValueError('va_list cursor is not bound to writable storage')
+            remaining = re.search(r'^' + re.escape(prefix) + r'\.remaining: (\d+)$',
+                                  context, re.M)
+            if not remaining or int(remaining[1]) < 24:
+                raise ValueError('va_list cursor storage is incomplete')
+            fields = [re.search(r'^' + re.escape(prefix) + r'\.field\[' + str(index) +
+                                r'\]\.binding: (object|null)$', context, re.M)
+                      for index in (2, 3)]
+            if not all(fields) or not any(field[1] == 'object' for field in fields):
+                raise ValueError('va_list argument storage is unresolved')
     if any(parameter.get('aggregate') for parameter in parameters) and not re.search(
             r'^nested_pointer_capture_complete: (true|false)$', context, re.M):
         raise ValueError('KLEE runtime does not export aggregate nested-state status')
+    if any(parameter.get('va_list_state') for parameter in parameters) and not re.search(
+            r'^nested_pointer_capture_complete: true$', context, re.M):
+        raise ValueError('va_list nested argument storage is incomplete')
 
 
 def prompt_rules(candidate):
     aggregate = any(parameter.get('aggregate') for parameter in
                     candidate['generic_signature']['parameters'])
+    variadic = candidate['generic_signature'].get('variadic')
+    has_va_list = any(parameter.get('va_list_state') for parameter in
+                      candidate['generic_signature']['parameters'])
+    ownership_calls = candidate.get('allowed_ownership_calls', ())
     return ('Return only one C definition with this ABI-compatible signature:\n' +
             declaration(candidate) + '\nUse the supplied canonical types; standard integer typedefs '
             'and the original project headers are available. Preserve the original return value and conditional writes through ALL '
@@ -178,16 +233,39 @@ def prompt_rules(candidate):
                'external library state is not bound by this dump. '
                'Use the supplied project type declarations and do not invent their contents. '
                if aggregate else '') +
-            ('If the original calls an external library, summarize its effects on the '
+            ('For external calls other than the explicitly allowed allocator wrappers, '
+             'summarize only effects on the changed predicate and parameter-visible memory '
+             'with C expressions and branches. Do not call those other functions. This is '
+             'a speculative exploration stub; original-code replay filters generated inputs. '
+             if ownership_calls and any(item.get('kind') == 'external_call' for item in
+                                        candidate.get('unbound_state', [])) else
+             'If the original calls an external library, summarize its effects on the '
              'changed predicate and parameter-visible memory with C expressions and branches. '
              'Do not call the external library or copy its full algorithm. This is a '
              'speculative exploration stub; original-code replay filters generated inputs. '
              if any(item.get('kind') == 'external_call' for item in
                     candidate.get('unbound_state', [])) else '') +
+            ('A SysV x86_64 va_list cursor and its bounded argument storage are bound '
+             'from this exact KLEE state. Use va_arg only with types justified by '
+             'the original format or source. Preserve whether the original copies '
+             'or consumes the cursor; do not guess missing argument types. '
+             if has_va_list else '') +
+            ('The final oda_varargs parameter contains this invocation\'s extra '
+             'arguments. The original variadic function still receives its real '
+             'arguments; this adapter only passes their va_list cursor to the stub. '
+             if variadic else '') +
             'Return one self-contained C function with ordinary control flow and initialized '
-            'locals. Do not call other C functions or use globals, extra definitions, or '
-            'dynamic allocation. Local stack variables and arithmetic overflow checks are '
-            'allowed. Do not use C string literals or static local arrays; Clang emits LLVM '
+            'locals. Do not use globals or extra definitions. '
+            + ('Only these allocation functions may be called: ' +
+               ', '.join(ownership_calls) + '. Their real KLEE implementations must create, '
+               'resize or free memory; write the returned pointer only after successful '
+               'allocation and preserve which pointer remains owned. Never mark a static '
+               'sentinel or borrowed pointer as allocated. No other calls are allowed. '
+               if ownership_calls else
+               'Do not call other C functions or use dynamic allocation. ') +
+            'Local stack variables and arithmetic overflow checks are '
+            'allowed. Avoid min/max loop bounds that compile to unsupported LLVM intrinsics. '
+            'Do not use C string literals or static local arrays; Clang emits LLVM '
             'globals for them. Compare needed text one byte at a time. Express all required '
             'parameter-visible effects directly in this '
             'function. Do not replace the changed target.\n')

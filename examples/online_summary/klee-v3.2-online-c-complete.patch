@@ -112,7 +112,7 @@ index 54797bf..5ccefe9 100644
  
  using namespace llvm;
  using namespace klee;
-@@ -1706,6 +1712,167 @@ ref<klee::ConstantExpr> Executor::getEhTypeidFor(ref<Expr> type_info) {
+@@ -1706,6 +1712,185 @@ ref<klee::ConstantExpr> Executor::getEhTypeidFor(ref<Expr> type_info) {
    return res;
  }
  
@@ -227,8 +227,26 @@ index 54797bf..5ccefe9 100644
 +        case Intrinsic::smin:
 +        case Intrinsic::umax:
 +        case Intrinsic::umin:
++        case Intrinsic::vaend:
 +          break;
 +        default:
++          if (!callee->isIntrinsic() &&
++              (callee->getName() == "malloc" || callee->getName() == "calloc" ||
++               callee->getName() == "realloc" || callee->getName() == "free" ||
++               callee->getName() == "git__malloc" ||
++               callee->getName() == "git__calloc" ||
++               callee->getName() == "git__realloc" ||
++               callee->getName() == "git__free" ||
++               callee->getName() == "oda_online_owned_realloc" ||
++               callee->getName() == "oda_online_owned_free")) {
++            auto *mapped = kmodule->module->getFunction(callee->getName());
++            if (mapped && mapped->getFunctionType() == callee->getFunctionType() &&
++                (!mapped->isDeclaration() || callee->getName() == "malloc" ||
++                 callee->getName() == "calloc" ||
++                 callee->getName() == "realloc" ||
++                 callee->getName() == "free"))
++              break;
++          }
 +          return nullptr;
 +        }
 +      }
@@ -280,7 +298,7 @@ index 54797bf..5ccefe9 100644
  void Executor::executeCall(ExecutionState &state, KInstruction *ki, Function *f,
                             std::vector<ref<Expr>> &arguments) {
    Instruction *i = ki->inst;
-@@ -3987,6 +4154,319 @@ static std::set<std::string> okExternals(okExternalsList,
+@@ -3987,6 +4172,319 @@ static std::set<std::string> okExternals(okExternalsList,
  void Executor::callExternalFunction(ExecutionState &state, KInstruction *target,
                                      KCallable *callable,
                                      std::vector<ref<Expr>> &arguments) {
