@@ -1,0 +1,112 @@
+commit 1fe360b6103d53d374e0abbcf6c7b2dff51ae944
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Tue Nov 10 16:07:03 2026 -0800
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Tue Nov 10 16:07:03 2026 -0800
+
+    lz4frame: reject a block exceeding the declared content size
+    
+    A frame declaring less content than its blocks hold was only rejected
+    at the end mark. It is now rejected at the first block exceeding it :
+    an uncompressed block at its header, before being copied, a compressed
+    block once decoded.
+    
+    Based on #2081.
+    
+    Co-authored-by: Nathan Keys <professor.moody@pm.me>
+
+diff --git a/lib/lz4frame.c b/lib/lz4frame.c
+index 7fa8863..3073a89 100644
+--- a/lib/lz4frame.c
++++ b/lib/lz4frame.c
+@@ -3109,16 +3109,17 @@ static size_t LZ4F_decodeBlock(LZ4F_dctx* dctx, const BYTE* src, size_t srcSize,
+         dict += dictSize - 64 KB;
+         dictSize = 64 KB;
+     }
+     decodedSize = LZ4_decompress_safe_usingDict(
+             (const char*)src, (char*)dst,
+             (int)srcSize, (int)dctx->maxBlockSize,
+             dict, (int)dictSize);
+     RETURN_ERROR_IF(decodedSize < 0, decompressionFailed);
++    RETURN_ERROR_IF(dctx->frameInfo.contentSize && (U64)decodedSize > dctx->frameRemainingSize, frameSize_wrong);
+     if (dctx->frameInfo.contentChecksumFlag && !dctx->skipContentChecksum)
+         XXH32_update(&(dctx->xxh), dst, (size_t)decodedSize);
+     if (dctx->frameInfo.contentSize)
+         dctx->frameRemainingSize -= (size_t)decodedSize;
+     return (size_t)decodedSize;
+ }
+ 
+ 
+@@ -3293,16 +3294,20 @@ size_t LZ4F_decompress(LZ4F_dctx* dctx,
+                     break;
+                 }
+                 if (nextCBlockSize > dctx->maxBlockSize) {
+                     nextSrcSizeHint = LZ4F_returnErrorCode(LZ4F_ERROR_maxBlockSize_invalid);
+                     goto _output;
+                 }
+                 if (blockHeader & LZ4F_BLOCKUNCOMPRESSED_FLAG) {
+                     /* next block is uncompressed */
++                    if (dctx->frameInfo.contentSize && nextCBlockSize > dctx->frameRemainingSize) {
++                        nextSrcSizeHint = LZ4F_returnErrorCode(LZ4F_ERROR_frameSize_wrong);
++                        goto _output;
++                    }
+                     dctx->tmpInTarget = nextCBlockSize;
+                     DEBUGLOG(5, "next block is uncompressed (size %u)", (U32)nextCBlockSize);
+                     if (dctx->frameInfo.blockChecksumFlag) {
+                         (void)XXH32_reset(&dctx->blockChecksum, 0);
+                     }
+                     dctx->dStage = dstage_copyDirect;
+                     break;
+                 }
+diff --git a/tests/unit/unittest_lz4frame.c b/tests/unit/unittest_lz4frame.c
+index 6232558..8c41743 100644
+--- a/tests/unit/unittest_lz4frame.c
++++ b/tests/unit/unittest_lz4frame.c
+@@ -997,16 +997,47 @@ TEST(decompress_resetAfterError)
+     cSize = frameSize;
+     ASSERT(LZ4F_isError(LZ4F_decompress(dctx, decoded, &dSize, corrupted, &cSize, NULL)));
+ 
+     LZ4F_resetDecompressionContext(dctx);
+     ASSERT_EQ(decompressBySegments(dctx, decoded, srcSize, frame, frameSize, 1 /* byte after byte */), srcSize);
+     ASSERT_MEMEQ(decoded, src, srcSize);
+ }
+ 
++/* a frame declaring less content than its blocks hold is rejected at the first block exceeding it,
++ * without waiting for the end mark (the frames below are cut before it) */
++TEST(decompress_blockExceedsContentSize)
++{
++    size_t const blockSize = 600;
++    size_t const capacity = 4 KB;
++    char* const zeros = (char*)UT_malloc(2 * blockSize);
++    const char* sources[2];
++    char* const frame = (char*)UT_malloc(capacity);
++    char* const decoded = (char*)UT_malloc(2 * blockSize);
++    int isRaw;
++    memset(zeros, 0, 2 * blockSize);
++    sources[0] = zeros;                                       /* compressed blocks */
++    sources[1] = (const char*)UT_fixedNoise(2 * blockSize);   /* uncompressed blocks */
++    for (isRaw = 0; isRaw < 2; isRaw++) {
++        LZ4F_cctx* const cctx = newCctx();
++        LZ4F_preferences_t prefs = LZ4F_INIT_PREFERENCES;
++        size_t pos, dSize = 2 * blockSize;
++        unsigned b;
++        prefs.frameInfo.contentSize = blockSize + blockSize / 2;
++        pos = LZ4F_OK(LZ4F_compressBegin(cctx, frame, capacity, &prefs));
++        for (b = 0; b < 2; b++) {
++            pos += LZ4F_OK(LZ4F_compressUpdate(cctx, frame + pos, capacity - pos, sources[isRaw] + b * blockSize, blockSize, NULL));
++            pos += LZ4F_OK(LZ4F_flush(cctx, frame + pos, capacity - pos, NULL));
++        }
++        ASSERT((readLE32(frame + 15) >> 31) == (unsigned)isRaw);   /* header with content size : 15 bytes */
++        ASSERT_LZ4F_ERROR(LZ4F_decompress(newDctx(), decoded, &dSize, frame, &pos, NULL), LZ4F_ERROR_frameSize_wrong);
++        if (isRaw) ASSERT_EQ(dSize, blockSize);   /* 2nd block rejected before being copied */
++    }
++}
++
+ /* #1227 : after a reset, an unfinished session doesn't affect the next frame */
+ TEST(decompress_resetUnfinishedFrame)
+ {
+     char const src[9] = { 0 };
+     char decoded[sizeof(src)];
+     size_t const capacity = LZ4F_compressFrameBound(sizeof(src), NULL);
+     char* const frame = (char*)UT_malloc(capacity);
+     LZ4F_dctx* const dctx = newDctx();

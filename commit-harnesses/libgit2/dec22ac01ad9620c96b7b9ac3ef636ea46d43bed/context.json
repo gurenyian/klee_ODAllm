@@ -1,0 +1,46 @@
+{
+  "project": "libgit2",
+  "sha": "dec22ac01ad9620c96b7b9ac3ef636ea46d43bed",
+  "parent": "467c2d95ed663df722f83a5960edf568514b128c",
+  "tests": [
+    "tests/libgit2/pack/limits.c",
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/libgit2/delta.c": [
+      16,
+      17,
+      570,
+      571,
+      572,
+      573,
+      574,
+      575
+    ],
+    "src/libgit2/indexer.c": [
+      29,
+      30,
+      31
+    ],
+    "src/libgit2/settings.c": [
+      47,
+      364,
+      365,
+      366,
+      367,
+      368,
+      369,
+      370,
+      371
+    ]
+  },
+  "reference": "tests/libgit2/pack/limits.c & tests/libgit2/delta/apply.c; src/libgit2/settings.c & delta.c max object size limit",
+  "symbolic_domain": "16-byte symbolic base and delta buffers with lengths 0..16; symbolic GIT_OPT_SET_PACK_MAX_OBJECT_SIZE 0..64"
+}

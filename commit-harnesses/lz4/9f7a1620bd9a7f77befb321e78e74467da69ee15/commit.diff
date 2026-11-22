@@ -1,0 +1,99 @@
+commit 9f7a1620bd9a7f77befb321e78e74467da69ee15
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Sat Oct 31 14:52:58 2026 -0700
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Mon Nov 2 09:35:15 2026 -0800
+
+    lz4: small blocks compress the same from a used state
+    
+    Since 4b45bb5e (#1925, unreleased), after each match, the fast parser first tests
+    the position following the previous occurrence of ip-1. In a cleared table, an empty slot (0)
+    yields position 1 as candidate, while a used table rejected its stale entries :
+    blocks < LZ4_HASHTABLESIZE / 16 (1 KB by default, 64 KB with LZ4_MEMORY_USAGE=20), which reuse
+    the table of a used state, could compress differently depending on the state's history.
+    So `lz4 -m` could produce a different frame for a file depending on previously compressed files
+    (unlike v1.10.0), and multi-threaded lz4frame compression depended on which worker compressed previous blocks.
+    
+    In a used table, a stale entry now yields the same candidate as an empty slot of a cleared table.
+    Other modes are unchanged : extDict and dictCtx still produce the same output.
+    
+    Speed, lz4 -b1, silesia.tar and enwik9 (200 MB), AMD EPYC Genoa, gcc 11 -O3 :
+    4 MB and 4 KB blocks execute the same instructions (speed -0.8% to 0%, code layout) ;
+    512 B blocks : +1.3% instructions, -0.6% speed, 248 bytes smaller.
+
+diff --git a/lib/lz4.c b/lib/lz4.c
+index 5fb0fa5..9abae8b 100644
+--- a/lib/lz4.c
++++ b/lib/lz4.c
+@@ -1346,17 +1346,20 @@ _resume:
+             U32 const hPrev = LZ4_hashPosition(ip-1, tableType);
+             U32 prevIndex = LZ4_getIndexOnHash(hPrev, cctx->hashTable, tableType);
+             U32 matchIndex;
+             LZ4_putIndexOnHash(current-1, hPrev, cctx->hashTable, tableType);
+             if ((dictDirective == usingDictCtx) && (prevIndex < startIndex)) {
+                 /* no occurrence in the current context : try the dictionary */
+                 prevIndex = LZ4_getIndexOnHash(hPrev, dictCtx->hashTable, byU32) + dictDelta;
+             }
+-            {   U32 const ctxIndex = prevIndex + 1;
++            {   /* used table (small block, see LZ4_prepareTable()) : a stale entry yields the candidate of an empty slot
++                 * of a cleared table (0), the position after the first one : the output doesn't depend on the table's history */
++                int const usedTable = (dictDirective == noDict) && (dictIssue == dictSmall);
++                U32 const ctxIndex = ((usedTable && (prevIndex < startIndex)) ? startIndex : prevIndex) + 1;
+                 int const inDict = (dictDirective == usingExtDict || dictDirective == usingDictCtx) && (ctxIndex < startIndex);
+                 if ( ((dictIssue==dictSmall) ? (ctxIndex >= prefixIdxLimit) : 1)
+                   && (((tableType==byU16) && (LZ4_DISTANCE_MAX == LZ4_DISTANCE_ABSOLUTE_MAX)) ? 1 : (ctxIndex+LZ4_DISTANCE_MAX >= current))
+                   && (!inDict || (ctxIndex + 8 <= startIndex))   /* the 8 compared bytes are within the dictionary */
+                   && LZ4_match8(inDict ? dictBase + (ctxIndex - dictDelta) : base + ctxIndex, ip) ) {
+                     matchIndex = ctxIndex;
+                 } else {
+                     matchIndex = LZ4_getIndexOnHash(h, cctx->hashTable, tableType);
+diff --git a/tests/unit/unittest_lz4.c b/tests/unit/unittest_lz4.c
+index b4f807a..1af18a4 100644
+--- a/tests/unit/unittest_lz4.c
++++ b/tests/unit/unittest_lz4.c
+@@ -618,16 +618,45 @@ TEST(attach_dictionary_smallBlocks)
+         for (n = 0; n < nbBlocks; n++) {
+             int const r = LZ4_decompress_safe_continue(&sd, dst + n * capacity, decoded + n * blockSize, cSizes[n], blockSize);
+             ASSERT_MSG(r == blockSize && !memcmp(decoded + n * blockSize, src + n * blockSize, blockSize),
+                        "%s blocks : block %i corrupted", contiguous ? "contiguous" : "separate", n);
+         }
+     }
+ }
+ 
++/* a small block (< LZ4_HASHTABLESIZE / 16) reuses the table of a used state : the output must not depend on it
++ * (ex: lz4frame : a frame must not depend on previous frames, nor on which worker compressed previous blocks).
++ * After a match, the position following the previous occurrence of ip-1 is tested first :
++ * an empty slot of a cleared table (0) must not be taken for an occurrence at position 0. */
++TEST(compress_fast_extState_fastReset_usedState)
++{
++    int const srcSize = 256;
++    char* const src = (char*)UT_fixedNoise((size_t)srcSize);
++    const char* const p = src + 1;     /* 16 bytes, after an occurrence of ip-1 never seen */
++    const char* const m = src + 80;    /* 12 bytes, matched at 150 */
++    int const capacity = LZ4_COMPRESSBOUND(srcSize);
++    char* const ref = (char*)UT_malloc((size_t)capacity);
++    char* const dst = (char*)UT_malloc((size_t)capacity);
++    LZ4_stream_t* const state = newStream();
++    int refSize;
++    memcpy(src + 40, p, 4);            /* short occurrence of p : the table's candidate for p */
++    src[44] = (char)(p[4] ^ 1);
++    src[92] = (char)(p[0] ^ 1);        /* the match ends right before p */
++    memcpy(src + 150, m, 12);
++    src[149] = (char)(src[79] ^ 1);
++    memcpy(src + 162, p, 16);
++    src[0] = (char)(m[11] ^ 1);        /* (ip-1) at 161 : not an occurrence of position 0 */
++
++    refSize = LZ4_compress_fast_extState_fastReset(state, src, ref, srcSize, capacity, 1);   /* new state */
++    ASSERT(refSize > 0);
++    ASSERT_EQ(LZ4_compress_fast_extState_fastReset(state, src, dst, srcSize, capacity, 1), refSize);   /* used state */
++    ASSERT_MEMEQ(dst, ref, (size_t)refSize);
++}
++
+ TEST(resetStream_fast_largeFirstBlock)   /* a large first block gives the same output as a new stream */
+ {
+     const char* const block = clearedTableBlock();
+     int const capacity = LZ4_COMPRESSBOUND(BLOCK_64K);
+     char* const ref = (char*)UT_malloc((size_t)capacity);
+     char* const dst = (char*)UT_malloc((size_t)capacity);
+     char saveBuffer[1];
+     LZ4_stream_t* const stream = newStream();

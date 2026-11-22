@@ -1,0 +1,20 @@
+{
+  "project": "lz4",
+  "sha": "9f7a1620bd9a7f77befb321e78e74467da69ee15",
+  "parent": "0abbf9f346b029529a7bec7c9a2e7f5595e2b5e2",
+  "tests": [
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c",
+    "tests/unit/unittest_lz4frame.c"
+  ],
+  "changes": {
+    "lib/lz4.c": [
+      1354,
+      1355,
+      1356,
+      1357
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4.c compress_fast_extState_fastReset_usedState; lib/lz4.c usedTable stale-entry handling",
+  "symbolic_domain": "6 block match layouts; accel 1..4; len2 in {64,128,192,256}; fresh vs used state; noDict vs extDict mode"
+}

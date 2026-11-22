@@ -1,0 +1,22 @@
+{
+  "project": "libgit2",
+  "sha": "034fb30783d3e4290e7e94e04d2585b3aad3fa95",
+  "parent": "6a4f3ea48e9060f14a8269f1bb8b0f2478695fa6",
+  "tests": [
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/util/runtime.c": [
+      113
+    ]
+  },
+  "reference": "tests/libgit2/threads/basic.c; src/util/runtime.c git_runtime_init refcount transitions and error handling",
+  "symbolic_domain": "symbolic subsystem count 0..2, first-subsystem failure flag 0..1, and 1..3 init/shutdown cycles"
+}

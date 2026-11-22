@@ -1,0 +1,26 @@
+{
+  "project": "zlib",
+  "sha": "40e399f1ee97b923058e4662456d941f51d1c9a4",
+  "parent": "c042415934a0487e87e17f4b634e079d17f7aaf8",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "inflate.c": [
+      137,
+      176,
+      1313,
+      1314,
+      1315,
+      1316,
+      1419,
+      1420,
+      1421,
+      1422
+    ]
+  },
+  "reference": "test/infcover.c cover_wrap inflateSync marker, inflateValidate, and gzip/zlib/raw wrap cases",
+  "symbolic_domain": "8 pre-sync, 6 sync, and 16 post-reset symbolic bytes; wrappers -15/0/31/47; validate, seen_header, use_marker booleans"
+}

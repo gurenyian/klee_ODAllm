@@ -1,0 +1,31 @@
+commit b41f738189f282474f76f8f81d1eba7e1649da59
+Author:     Bhagirath Mehta <bhamehta@microsoft.com>
+AuthorDate: Tue Jul 28 18:09:54 2026 -0500
+Commit:     Mark Adler <git@madler.net>
+CommitDate: Tue Nov 3 14:33:08 2026 -0800
+
+    Avoid conversion warning on crc32.c assignment.
+
+diff --git a/crc32.c b/crc32.c
+index d9ade51..32b1d04 100644
+--- a/crc32.c
++++ b/crc32.c
+@@ -681,17 +681,17 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
+             z_word_t word5;
+ #endif
+ #endif
+ #endif
+ #endif
+ #endif
+ 
+             /* Initialize the CRC for each braid. */
+-            crc0 = crc;
++            crc0 = (z_crc_t)crc;
+ #if N > 1
+             crc1 = 0;
+ #if N > 2
+             crc2 = 0;
+ #if N > 3
+             crc3 = 0;
+ #if N > 4
+             crc4 = 0;

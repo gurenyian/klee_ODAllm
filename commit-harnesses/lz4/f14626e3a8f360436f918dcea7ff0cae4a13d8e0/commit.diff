@@ -1,0 +1,123 @@
+commit f14626e3a8f360436f918dcea7ff0cae4a13d8e0
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Wed Nov 4 16:50:28 2026 -0800
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Wed Nov 4 16:50:28 2026 -0800
+
+    lz4hc: LZ4_resetStreamHC() initializes a state containing garbage
+    
+    Since extended states (dbfb6d91), LZ4_resetStreamHC() read the extension
+    marker of the state before initializing it. On a state containing garbage,
+    which this function is documented to initialize, a non-zero marker made the
+    state extended : levels >= 10 then wrote ~64 KB beyond its end.
+    
+    LZ4_resetStreamHC() initializes again a state of sizeof(LZ4_streamHC_t) bytes,
+    as in v1.10.0. An extended state reset by this deprecated function loses its
+    extension : levels >= 10 allocate their buffer at each compression, as before
+    v1.11.0. LZ4_resetStreamHC_fast() preserves it.
+
+diff --git a/NEWS b/NEWS
+index 397150e..f5f4702 100644
+--- a/NEWS
++++ b/NEWS
+@@ -1,8 +1,11 @@
++v1.11.1
++fix  : `LZ4_resetStreamHC()` could write out of bounds at levels >= 10, on a state containing garbage (since v1.11.0)
++
+ v1.11.0
+ fix  : data corruption in valid usage : ring buffer decoding (`LZ4_decoderRingBufferSize()`, since v1.9.0), rare cases of streaming or `destSize` compression, one reported by @freedom-winds
+ fix  : single-thread `lz4` could truncate the decoding of concatenated frames with block checksums
+ fix  : multithreaded decompression could write out of bounds after 2^31 frames (since v1.10.0), by @arshsmith1
+ fix  : `LZ4F_compressBegin_usingDict()` ignored the dictionary with independent blocks
+ fix  : some periodic data compressed up to 30x worse at fast levels, and very slowly at level 12, reported by @martinus
+ fix  : invalid arguments (negative sizes, `NULL`, invalid `blockSizeID`, extreme levels) no longer crash nor overflow, by @arthuz-th, @jaypatrickhoward, @louislafosse, @akashdeshmukh-git, @rinsuki
+ fix  : lz4file reports truncated files and write failures, and accepts files < 19 bytes, by @axiqia
+diff --git a/lib/lz4hc.c b/lib/lz4hc.c
+index 959b28c..f0abdbe 100644
+--- a/lib/lz4hc.c
++++ b/lib/lz4hc.c
+@@ -1683,20 +1683,20 @@ LZ4_streamHC_t* LZ4_initStreamHC (void* buffer, size_t size)
+ }
+ 
+ /* size of an initialized state, to initialize it again : extended states are followed by their buffer */
+ static size_t LZ4HC_sizeofState(const LZ4_streamHC_t* s)
+ {
+     return s->internal_donotuse.hasWorkspace ? LZ4_STREAMHC_EXTSIZE : sizeof(*s);
+ }
+ 
+-/* just a stub */
++/* initializes arbitrary data, as LZ4_initStreamHC() : its extension marker can't be trusted */
+ void LZ4_resetStreamHC (LZ4_streamHC_t* LZ4_streamHCPtr, int compressionLevel)
+ {
+-    LZ4_initStreamHC(LZ4_streamHCPtr, LZ4HC_sizeofState(LZ4_streamHCPtr));
++    LZ4_initStreamHC(LZ4_streamHCPtr, sizeof(*LZ4_streamHCPtr));
+     LZ4_setCompressionLevel(LZ4_streamHCPtr, compressionLevel);
+ }
+ 
+ void LZ4_resetStreamHC_fast (LZ4_streamHC_t* LZ4_streamHCPtr, int compressionLevel)
+ {
+     LZ4HC_CCtx_internal* const s = &LZ4_streamHCPtr->internal_donotuse;
+     DEBUGLOG(5, "LZ4_resetStreamHC_fast(%p, %d)", LZ4_streamHCPtr, compressionLevel);
+     /* also after a failed compression : its positions are below @end, hence out of reach of the next stream */
+diff --git a/lib/lz4hc.h b/lib/lz4hc.h
+index 30f8ab4..ca181c2 100644
+--- a/lib/lz4hc.h
++++ b/lib/lz4hc.h
+@@ -293,16 +293,17 @@ LZ4LIB_API LZ4_streamHC_t* LZ4_initStreamHC(void* buffer, size_t size);
+ /* Removed in v1.11.0, deprecated since v1.7.x (liblz4 still exports them, for linked programs) :
+  * LZ4_compressHC*(), LZ4_createHC(), LZ4_freeHC(), LZ4_sizeofStreamStateHC(), LZ4_resetStreamStateHC(),
+  * LZ4_slideInputBufferHC() */
+ 
+ /* LZ4_resetStreamHC() : deprecated (v1.11.0)
+  * Replaced by LZ4_initStreamHC(), which initializes a memory segment containing arbitrary garbage data,
+  * followed by LZ4_resetStreamHC_fast() to select the compression level.
+  * LZ4_resetStreamHC_fast() alone is the recommended function to start a new stream of blocks.
++ * LZ4_resetStreamHC() initializes @streamHCPtr as a state of sizeof(LZ4_streamHC_t) bytes, which may contain garbage.
+  */
+ LZ4_DEPRECATED("use LZ4_initStreamHC() and LZ4_resetStreamHC_fast() instead") LZ4LIB_API void LZ4_resetStreamHC (LZ4_streamHC_t* streamHCPtr, int compressionLevel);
+ 
+ 
+ #if defined (__cplusplus)
+ }
+ #endif
+ 
+diff --git a/tests/unit/unittest_lz4hc.c b/tests/unit/unittest_lz4hc.c
+index 767b02d..673aff9 100644
+--- a/tests/unit/unittest_lz4hc.c
++++ b/tests/unit/unittest_lz4hc.c
+@@ -1002,17 +1002,17 @@ TEST(decompress_continue_unsynchronizedRing)
+             iNext = (int)(UT_rand() & 65535);
+             if (dNext + maxMessageSize > dBufferSize) dNext = 0;
+         }
+         UT_release(stream);
+     }
+ }
+ 
+ /* extended states (LZ4_STREAMHC_EXTSIZE) include the temporary buffer of levels >= LZ4HC_CLEVEL_OPT_MIN : same output.
+- * The extension is preserved by resets and dictionary loading, and never taken from an attached dictionary.
++ * The extension is preserved by fast resets and dictionary loading, and never taken from an attached dictionary.
+  * @ext : the bytes beyond sizeof(LZ4_streamHC_t), poisoned to detect their use */
+ #define EXT_BYTES (LZ4_STREAMHC_EXTSIZE - sizeof(LZ4_streamHC_t))
+ static int extEmployed(const char* state) { size_t i; for (i = 0; i < EXT_BYTES; i++) if (state[sizeof(LZ4_streamHC_t) + i] != 0x5A) return 1; return 0; }
+ static void extPoison(char* state) { memset(state + sizeof(LZ4_streamHC_t), 0x5A, EXT_BYTES); }
+ 
+ TEST(compress_HC_extendedState)
+ {
+     int const srcSize = 130 KB;
+@@ -1068,9 +1068,16 @@ TEST(compress_HC_extendedState)
+         ASSERT_MEMEQ(dst, ref, (size_t)dSize);
+         ASSERT(extEmployed(ext));
+     }
+ 
+     /* LZ4_compress_HC_extStateHC() initializes a state of LZ4_sizeofStateHC() bytes */
+     extPoison(ext);
+     ASSERT(LZ4_compress_HC_extStateHC(ext, src, dst, srcSize, capacity, level) > 0);
+     ASSERT(!extEmployed(ext));
++
++    /* LZ4_resetStreamHC() initializes a state of sizeof(LZ4_streamHC_t) bytes, which may contain garbage */
++    memset(s, 0xA5, sizeof(*s));
++    extPoison(ext);
++    LZ4_resetStreamHC(s, level);
++    ASSERT_EQ(LZ4_compress_HC_continue(s, src, dst, srcSize, capacity), refSize);
++    ASSERT(!extEmployed(ext));
+ }

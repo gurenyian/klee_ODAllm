@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv*/
+*.bc
+*.o
+*.a
+*.so
+*.exe
+*.ktest
+*.profraw
+*.profdata
+*.tar.gz
+*.partial
+core
+core.*
+klee-last

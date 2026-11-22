@@ -1,0 +1,28 @@
+{
+  "project": "zlib",
+  "sha": "12d7b90980910fcd7713e58cedcca046acb5a55f",
+  "parent": "e7bb9788e0f0e9252de04fc52c3ada4ddede2f7d",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "deflate.c": [
+      749,
+      753,
+      755,
+      756,
+      757,
+      758,
+      759,
+      760,
+      761,
+      762,
+      763,
+      764
+    ]
+  },
+  "reference": "test/example.c deflatePrime raw-stream usage; deflate.c pending buffer memLevel=1 capacity check",
+  "symbolic_domain": "16 symbolic bytes; output capacity 0..64; prefill toggle; 1..6 extra deflatePrime calls; prime bits -1..17 and arbitrary value"
+}

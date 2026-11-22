@@ -1,0 +1,279 @@
+commit b67d3f515fba4bbe416476e649610dc292ed02f1
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Thu Oct 29 18:51:54 2026 -0700
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Thu Oct 29 22:43:08 2026 -0700
+
+    lz4: LZ4_decompress_safe() returns distinct error codes
+    
+    -1 : generic error : malformed or truncated input, or invalid parameters
+    -2 : decoded data doesn't fit into dstCapacity : buffer too small, or corrupted input
+    -3 : reference before the start of output : missing or wrong dictionary, or corrupted input
+    
+    Errors used to return an input position, which wasn't documented.
+    Any negative value remains an error. A valid block decoded into a too small
+    buffer always returns -2.
+    Decoding speed : +2% to +3% on Zen 4 (gcc 11, gcc 15, clang 22), from codegen :
+    the error position no longer has to remain computable.
+    
+    Closes #156
+
+diff --git a/NEWS b/NEWS
+index ab46d4a..13bbfc8 100644
+--- a/NEWS
++++ b/NEWS
+@@ -36,16 +36,17 @@ perf : faster compression of 2-4 KB blocks with `LZ4_attach_dictionary()` (+3% t
+ perf : fast levels with an external dictionary (CDict, `LZ4_attach_dictionary()`, `LZ4_loadDict()`, ring buffers) : faster 4-16 KB blocks with gcc (+29% to +35%), 64 KB blocks with gcc (+12%), 256 KB to 4 MB blocks (+4% with gcc, +10% with clang) on Zen 4
+ perf : `LZ4_attach_HC_dictionary()` copies the dictionary's tables from 4 KB blocks (2 KB at level 11, 1 KB at level 12) : level 2 compresses ~2.5% better at 4 KB, levels 11-12 up to 2x faster with a useful dictionary, level 10 slower at 4 KB (-3% to -11%)
+ perf : level 2 compresses better (~0.2-1.5%), at similar speed (-3% to +1% on Zen 4)
+ perf : faster levels 11 (~+25%) and 12 (~+10%)
+ perf : `--favor-decSpeed` : faster decompression (~+2-4% at level 12), with fewer sequences
+ perf : `lz4` multithreaded compression relies on liblz4, reading files in place (memory-mapped, `--[no-]mmap`) : faster at fast levels
+ perf : lz4frame `autoFlush` with linked blocks keeps 64 KB of history across updates < 64 KB of unstable input : compresses as stable input does (1 KB updates of silesia.tar : -13% and +50% speed at level 1, -25% at level 9)
+ perf : lz4frame decompression of small frames with a dictionary and linked blocks no longer saves the history of the last block (4 KB frames : 2x faster, 16 KB : +28% on Zen 4)
++api  : `LZ4_decompress_safe()` and its variants return distinct error codes : `-1` generic error (malformed input), `-2` `dstCapacity` too small, `-3` missing dictionary, instead of an undocumented input position
+ api  : lz4frame compression accepts any `dstCapacity` : `LZ4F_compressFrame()` and `LZ4F_compressUpdate()` fail only if the output doesn't fit
+ api  : `LZ4F_flush()` and `LZ4F_compressEnd()` fill `dstBuffer` or complete : below `LZ4F_compressBound(0)`, invoke them again while they return `dstCapacity`
+ api  : `LZ4F_ERROR_dstMaxSize_tooSmall` renamed `LZ4F_ERROR_dstCapacity_tooSmall` (former name still supported)
+ api  : lz4frame : after an error, and outside of a frame, compression operations fail until `LZ4F_compressBegin()`
+ api  : lz4frame output no longer depends on the compression context's history
+ api  : new static functions `LZ4F_cctx_size()` and `LZ4F_dctx_size()`, by @felixhandte
+ api  : new static function `LZ4F_resumeFrame()` : resume decoding from any block start, for random access within frames
+ api  : `lz4file` : new static functions `LZ4F_seek()` and `LZ4F_tell()`, for random access within compressed files
+diff --git a/lib/lz4.c b/lib/lz4.c
+index 155d0a8..427930a 100644
+--- a/lib/lz4.c
++++ b/lib/lz4.c
+@@ -2216,17 +2216,18 @@ LZ4_decompress_generic(
+ 
+         DEBUGLOG(5, "LZ4_decompress_generic (srcSize:%i, dstSize:%i)", srcSize, outputSize);
+ 
+         /* Special cases */
+         assert(lowPrefix <= op);
+         if (unlikely(outputSize==0)) {
+             /* Empty output buffer */
+             if (partialDecoding) return 0;
+-            return ((srcSize==1) && (*ip==0)) ? 0 : -1;
++            if ((srcSize==1) && (*ip==0)) return 0;   /* empty block */
++            return (srcSize > 1) ? -2 : -1;   /* -2 : output buffer too small */
+         }
+         if (unlikely(srcSize<=0)) { return -1; }
+ 
+     /* LZ4_FAST_DEC_LOOP:
+      * designed for modern OoO performance cpus,
+      * where copying reliably 32-bytes is preferable to an unpredictable branch.
+      * note : fast loop may show a regression for some client arm chips. */
+ #if LZ4_FAST_DEC_LOOP
+@@ -2338,17 +2339,17 @@ LZ4_decompress_generic(
+                 continue;
+             }
+ 
+             /* match ends far from oend : no end-of-block condition to check */
+             assert(op + ml < oend - FASTLOOP_SAFE_DISTANCE);
+ 
+             if ( checkOffset && (unlikely(match + dictSize < lowPrefix)) ) {
+                 DEBUGLOG(5, "Error : pos=%zi, offset=%zi => outside buffers", op-lowPrefix, op-match);
+-                goto _output_error;
++                goto _offset_error;
+             }
+             /* match starting within external dictionary */
+             if ((dict==usingExtDict) && (match < lowPrefix)) {
+                 assert(dictEnd != NULL);
+                 op = LZ4_copyExtDictMatch(op, match, ml, lowPrefix, dictEnd);
+                 continue;
+             }
+ 
+@@ -2441,16 +2442,17 @@ LZ4_decompress_generic(
+                      * except with partialDecoding, which can also stop within them */
+                     if (partialDecoding) {
+                         /* stop at input end, or when output is full */
+                         ll = MIN(ll, (size_t)(iend-ip));
+                         ll = MIN(ll, (size_t)(oend-op));
+                     } else if ((ip+ll != iend) || (cpy > oend)) {
+                         /* last literals must end exactly at input end, within output */
+                         DEBUGLOG(5, "invalid last literals : they end at iend%+zi and oend%+zi", (ip+ll)-iend, cpy-oend);
++                        if ((ip+ll <= iend) && (cpy > oend-MFLIMIT)) goto _dst_too_small;   /* output full, input left */
+                         goto _output_error;
+                     }
+                     LZ4_memmove(op, ip, ll);  /* supports overlapping memory regions, for in-place decompression scenarios */
+                     ip += ll;
+                     op += ll;
+                     /* end of block, unless partialDecoding can go on : output not full, input left for a match */
+                     if (!partialDecoding || (op == oend) || (ip >= (iend-2))) {
+                         break;
+@@ -2478,23 +2480,23 @@ LZ4_decompress_generic(
+                 if (unlikely((uptrval)(op)+ml<(uptrval)op)) goto _output_error;   /* overflow detection */
+             }
+             ml += MINMATCH;
+ 
+ #if LZ4_FAST_DEC_LOOP
+         safe_match_copy:
+ #endif
+             /* literals copied, match fully decoded (ml includes MINMATCH), offset not validated yet */
+-            if ((checkOffset) && (unlikely(match + dictSize < lowPrefix))) goto _output_error;   /* Error : offset outside buffers */
++            if ((checkOffset) && (unlikely(match + dictSize < lowPrefix))) goto _offset_error;   /* Error : offset outside buffers */
+ 
+             /* end of block : the last LASTLITERALS bytes must be literals */
+             assert(op <= oend);
+             if (unlikely(op+ml > oend-LASTLITERALS)) {
+                 if (partialDecoding) ml = MIN(ml, (size_t)(oend-op));   /* partialDecoding : may end anywhere */
+-                else goto _output_error;
++                else goto _dst_too_small;
+             }
+ 
+             /* match starting within external dictionary */
+             if ((dict==usingExtDict) && (match < lowPrefix)) {
+                 assert(dictEnd != NULL);
+                 op = LZ4_copyExtDictMatch(op, match, ml, lowPrefix, dictEnd);
+                 continue;
+             }
+@@ -2512,19 +2514,23 @@ LZ4_decompress_generic(
+             LZ4_memcpy_using_offset_base(op, match, cpy, offset);
+             op = cpy;   /* wildcopy correction */
+         }
+ 
+         /* end of decoding */
+         DEBUGLOG(5, "decoded %i bytes", (int) (((char*)op)-dst));
+         return (int) (((char*)op)-dst);     /* Nb of output bytes decoded */
+ 
+-        /* Overflow error detected */
++        /* errors : see LZ4_decompress_safe() in lz4.h */
+     _output_error:
+-        return (int) (-(((const char*)ip)-src))-1;
++        return -1;
++    _dst_too_small:
++        return -2;
++    _offset_error:
++        return -3;
+     }
+ }
+ 
+ 
+ /*===== Instantiate the API decoding functions. =====*/
+ 
+ LZ4_FORCE_O2
+ int LZ4_decompress_safe(const char* source, char* dest, int compressedSize, int maxDecompressedSize)
+diff --git a/lib/lz4.h b/lib/lz4.h
+index 9b3b33a..2125e6d 100644
+--- a/lib/lz4.h
++++ b/lib/lz4.h
+@@ -193,19 +193,22 @@ LZ4LIB_API const char* LZ4_versionString (void);   /**< library version string;
+  * Note : This function is protected against buffer overflow scenarios (never writes outside 'dst' buffer, nor read outside 'source' buffer).
+  */
+ LZ4LIB_API int LZ4_compress_default(const char* src, char* dst, int srcSize, int dstCapacity);
+ 
+ /*! LZ4_decompress_safe() :
+  * @compressedSize : is the exact complete size of the compressed block.
+  * @dstCapacity : is the size of destination buffer (which must be already allocated),
+  *                presumed an upper bound of decompressed size.
+- * @return : the number of bytes decompressed into destination buffer (necessarily <= dstCapacity)
+- *           If destination buffer is not large enough, decoding will stop and output an error code (negative value).
+- *           If the source stream is detected malformed, the function will stop decoding and return a negative result.
++ * @return : the number of bytes decompressed into destination buffer (necessarily <= dstCapacity),
++ *           or a negative error code (v1.10.1+) :
++ *           -1 : generic error : malformed or truncated input, or invalid parameters
++ *           -2 : decoded data doesn't fit into dstCapacity : buffer too small, or corrupted input
++ *           -3 : data references bytes before the start of output : missing or wrong dictionary, or corrupted input
++ *           Any negative value is an error : more specific codes may be added in future versions.
+  * Note 1 : This function is protected against malicious data packets :
+  *          it will never writes outside 'dst' buffer, nor read outside 'source' buffer,
+  *          even if the compressed block is maliciously modified to order the decoder to do these actions.
+  *          In such case, the decoder stops immediately, and considers the compressed block malformed.
+  * Note 2 : compressedSize and dstCapacity must be provided to the function, the compressed block does not contain them.
+  *          The implementation is free to send / store / derive this information in whichever way is most beneficial.
+  *          If there is a need for a different format which bundles together both compressed data and its metadata, consider looking at lz4frame.h instead.
+  */
+@@ -281,17 +284,17 @@ LZ4LIB_API int LZ4_compress_destSize(const char* src, char* dst, int* srcSizePtr
+  *  Decompress an LZ4 compressed block, of size 'srcSize' at position 'src',
+  *  into destination buffer 'dst' of size 'dstCapacity'.
+  *  Up to 'targetOutputSize' bytes will be decoded.
+  *  The function stops decoding on reaching this objective.
+  *  This can be useful to boost performance
+  *  whenever only the beginning of a block is required.
+  *
+  * @return : the number of bytes decoded in `dst` (necessarily <= targetOutputSize)
+- *           If source stream is detected malformed, function returns a negative result.
++ *           or a negative error code (see LZ4_decompress_safe()), never -2.
+  *
+  *  Note 1 : @return can be < targetOutputSize, if compressed block contains less data.
+  *
+  *  Note 2 : targetOutputSize must be <= dstCapacity
+  *
+  *  Note 3 : this function effectively stops decoding on reaching targetOutputSize,
+  *           so dstCapacity is kind of redundant.
+  *           This is because in older versions of this function,
+@@ -504,18 +507,17 @@ LZ4LIB_API int LZ4_decoderRingBufferSize(int maxBlockSize);
+  *  LZ4_decompress_safe_continue() only accepts one block at a time.
+  *  It's modeled after `LZ4_decompress_safe()` and behaves similarly.
+  *
+  * @LZ4_streamDecode : decompression state, tracking the position in memory of past data
+  * @compressedSize : exact complete size of one compressed block.
+  * @dstCapacity : size of destination buffer (which must be already allocated),
+  *                must be an upper bound of decompressed size.
+  * @return : number of bytes decompressed into destination buffer (necessarily <= dstCapacity)
+- *           If destination buffer is not large enough, decoding will stop and output an error code (negative value).
+- *           If the source stream is detected malformed, the function will stop decoding and return a negative result.
++ *           or a negative error code (see LZ4_decompress_safe()).
+  *
+  *  The last 64KB of previously decoded data *must* remain available and unmodified
+  *  at the memory position where they were previously decoded.
+  *  If less than 64KB of data has been decoded, all the data must be present.
+  *
+  *  Special : if decompression side sets a ring buffer, it must respect one of the following conditions :
+  *  - Decompression buffer size is _at least_ LZ4_decoderRingBufferSize(maxBlockSize).
+  *    maxBlockSize is the maximum size of any single block. It can have any value > 16 bytes.
+diff --git a/tests/unit/unittest_lz4.c b/tests/unit/unittest_lz4.c
+index 48d341d..e930793 100644
+--- a/tests/unit/unittest_lz4.c
++++ b/tests/unit/unittest_lz4.c
+@@ -133,16 +133,50 @@ TEST(decompress_safe_ipAtIend)
+     block[0] = 0xEF;                /* 14 literals, ML_MASK match */
+     memset(block + 1, 'A', 14);     /* 14 literal bytes */
+     block[15] = 0x0E; block[16] = 0x00;  /* offset = 14 */
+     block[17] = 0x00;               /* match length extension = 0 */
+     for (n = 0; n < ARRAY_SIZE(dstCapacities); n++)
+         ASSERT(LZ4_decompress_safe((const char*)block, decoded, sizeof(block), dstCapacities[n]) < 0);
+ }
+ 
++/* error codes : -1 malformed input, -2 decoded data larger than dstCapacity,
++ * -3 reference before the start of output (missing dictionary).
++ * Fixed content : the block must reference the dictionary */
++TEST(decompress_safe_errorCodes)
++{
++    int const srcSize = 8 KB;
++    const char* const sample = (const char*)UT_sample((size_t)srcSize);
++    char* const src = (char*)UT_fixedNoise((size_t)srcSize);
++    const char* const dict = (const char*)UT_fixedSample(64 KB);
++    int const capacity = LZ4_COMPRESSBOUND(srcSize);
++    char* const cBlock = (char*)UT_malloc((size_t)capacity);
++    char* const decoded = (char*)UT_malloc((size_t)srcSize);
++    LZ4_stream_t* const stream = newStream();
++    int cSize, dstCapacity, pos;
++
++    /* without dictionary : buffer too small, truncated input */
++    cSize = LZ4_compress_default(sample, cBlock, srcSize, capacity);
++    ASSERT(cSize > 0);
++    for (dstCapacity = 0; dstCapacity < srcSize; dstCapacity += 61)
++        ASSERT_EQ(LZ4_decompress_safe(cBlock, decoded, cSize, dstCapacity), -2);
++    ASSERT_EQ(LZ4_decompress_safe(cBlock, decoded, cSize, srcSize - 1), -2);
++    ASSERT_EQ(LZ4_decompress_safe(cBlock, decoded, cSize - 1, srcSize), -1);
++    ASSERT_EQ(LZ4_decompress_safe(cBlock, decoded, cSize, srcSize), srcSize);
++
++    /* block referencing a dictionary, decoded without it */
++    for (pos = 0; pos < srcSize; pos += 1 KB)
++        memcpy(src + pos, dict + 64 KB - 1 KB + pos / 16, 200);
++    LZ4_loadDict(stream, dict, 64 KB);
++    cSize = LZ4_compress_fast_continue(stream, src, cBlock, srcSize, capacity, 1);
++    ASSERT(cSize > 0);
++    ASSERT_EQ(LZ4_decompress_safe(cBlock, decoded, cSize, srcSize), -3);
++    ASSERT_EQ(LZ4_decompress_safe_usingDict(cBlock, decoded, cSize, srcSize, dict, 64 KB), srcSize);
++}
++
+ /* Invalid offset 0 must not leave previous output buffer content in decoded data
+  * (see doc/lz4_Block_format.md). 1 literal, then a match at offset 0,
+  * partially decoded into a 20-byte target which ends within the match. */
+ TEST(decompress_safe_partial_offset0)
+ {
+     char block[32];
+     unsigned char decoded[20];
+     int r, i;

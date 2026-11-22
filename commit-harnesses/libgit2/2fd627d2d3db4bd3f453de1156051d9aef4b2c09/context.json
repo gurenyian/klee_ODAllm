@@ -1,0 +1,22 @@
+{
+  "project": "libgit2",
+  "sha": "2fd627d2d3db4bd3f453de1156051d9aef4b2c09",
+  "parent": "2fe5b9eee68475b77bac6c60483c110fce643b85",
+  "tests": [
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/util/runtime.c": [
+      19
+    ]
+  },
+  "reference": "tests/libgit2/threads/basic.c; src/util/runtime.c init_common with 0..2 subsystems and failing/passing callbacks",
+  "symbolic_domain": "symbolic subsystem count 0..2, callback failure bitmask 0..3, and repeated init toggle"
+}

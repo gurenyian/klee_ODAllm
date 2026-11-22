@@ -1,0 +1,17 @@
+{
+  "project": "zlib",
+  "sha": "066e0b68a6c26d6b737bfad2ba395eb1317ca645",
+  "parent": "ec9d91df6f5540bb12b5ec8834d98094c6863071",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "inflate.c": [
+      711
+    ]
+  },
+  "reference": "test/infcover.c cover_wrap need-dictionary; inflate Z_NEED_DICT total_in accounting",
+  "symbolic_domain": "16 completely symbolic stream bytes and 16 symbolic dictionary bytes; length 2..16; split 1..length"
+}

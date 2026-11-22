@@ -1,0 +1,26 @@
+{
+  "project": "libgit2",
+  "sha": "c8cceada9f2091c302085226f6da582f9558c743",
+  "parent": "1695594a432a6de8d167772dc81c54be450d86df",
+  "tests": [
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/util/hash/sha1dc/sha1.c": [
+      1841,
+      1842,
+      1843,
+      1844,
+      1847
+    ]
+  },
+  "reference": "tests/util/sha1.c; src/util/hash/sha1dc/sha1.c SHA1DCUpdate 64-byte block loop with unaligned buffers",
+  "symbolic_domain": "alignment offset 0..7; length buckets 0..63, 64..119, 120..192 (reaching while(len>=64) after git header); 4 object types; 8 payload patterns"
+}

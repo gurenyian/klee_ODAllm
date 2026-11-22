@@ -1,0 +1,24 @@
+{
+  "project": "libgit2",
+  "sha": "b6f21a2b400c7d9affebb821b082511d7804e023",
+  "parent": "7d2e38063847b5eb05273eb74345017bd5dc539b",
+  "tests": [
+    "tests/libgit2/diff/diffiter.c",
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/libgit2/diff_print.c": [
+      878,
+      879
+    ]
+  },
+  "reference": "tests/libgit2/diff/patch.c; src/libgit2/diff_print.c git_patch_print callback invocation and error return",
+  "symbolic_domain": "12-byte symbolic old/new buffers and lengths 0..12; symbolic callback return -1..1 at call index 0..3"
+}

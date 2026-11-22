@@ -1,0 +1,53 @@
+commit b6f21a2b400c7d9affebb821b082511d7804e023
+Author:     Tony Li <atom2ueki@gmail.com>
+AuthorDate: Wed Aug 12 12:27:56 2026 +0800
+Commit:     Tony Li <atom2ueki@gmail.com>
+CommitDate: Wed Aug 12 12:27:56 2026 +0800
+
+    diff: fix indentation and trailing newline
+    
+    Restore the leading tab in git_patch_print's invoke_callbacks call and
+    the trailing newline at the end of diffiter.c to avoid
+    -Wmisleading-indentation and style warnings.
+
+diff --git a/src/libgit2/diff_print.c b/src/libgit2/diff_print.c
+index 4afe0bd..d8577c1 100644
+--- a/src/libgit2/diff_print.c
++++ b/src/libgit2/diff_print.c
+@@ -870,18 +870,18 @@ int git_patch_print(
+ 
+ 	GIT_ASSERT_ARG(patch);
+ 	GIT_ASSERT_ARG(print_cb);
+ 
+ 	if ((error = diff_print_info_init_frompatch(&pi, &temp, patch,
+ 						    GIT_DIFF_FORMAT_PATCH, print_cb, payload)) < 0)
+ 		goto out;
+ 
+-if ((error = git_patch__invoke_callbacks(patch, diff_print_patch_file, diff_print_patch_binary,
+-							 diff_print_patch_hunk, diff_print_patch_line, 0, &pi)) < 0) {
++	if ((error = git_patch__invoke_callbacks(patch, diff_print_patch_file, diff_print_patch_binary,
++						 diff_print_patch_hunk, diff_print_patch_line, 0, &pi)) < 0) {
+ 		git_error_set_after_callback_function(error, "git_patch_print");
+ 		goto out;
+ 	}
+ 
+ out:
+ 	git_str_dispose(&temp);
+ 	return error;
+ }
+diff --git a/tests/libgit2/diff/diffiter.c b/tests/libgit2/diff/diffiter.c
+index b06a633..c2ffa31 100644
+--- a/tests/libgit2/diff/diffiter.c
++++ b/tests/libgit2/diff/diffiter.c
+@@ -464,9 +464,9 @@ void test_diff_diffiter__checks_options_version(void)
+ 	err = git_error_last();
+ 	cl_assert_equal_i(GIT_ERROR_INVALID, err->klass);
+ 
+ 	git_error_clear();
+ 	opts.version = 1024;
+ 	cl_git_fail(git_diff_index_to_workdir(&diff, repo, NULL, &opts));
+ 	err = git_error_last();
+ 	cl_assert_equal_i(GIT_ERROR_INVALID, err->klass);
+-}
+\ No newline at end of file
++}

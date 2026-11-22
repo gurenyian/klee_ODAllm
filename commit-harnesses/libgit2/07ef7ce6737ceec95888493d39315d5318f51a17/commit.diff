@@ -1,0 +1,208 @@
+commit 07ef7ce6737ceec95888493d39315d5318f51a17
+Author:     Tony Li <atom2ueki@gmail.com>
+AuthorDate: Tue Aug 11 20:47:49 2026 +0800
+Commit:     Tony Li <atom2ueki@gmail.com>
+CommitDate: Tue Aug 11 20:47:49 2026 +0800
+
+    diff: report real progress in git_diff_file_cb
+    
+    The progress parameter of git_diff_file_cb was always hard-coded to 0
+    in git_patch__invoke_callbacks, despite the documentation stating it
+    "Goes from 0 to 1 over the diff".
+    
+    Pass the current delta index / total deltas as progress when iterating
+    via git_diff_foreach. Single-patch APIs (git_patch_print) still report
+    0 since they have no multi-file context.
+    
+    Fixes #5671
+
+diff --git a/docs/changelog.md b/docs/changelog.md
+index 591e515..cf2324c 100644
+--- a/docs/changelog.md
++++ b/docs/changelog.md
+@@ -137,16 +137,19 @@ maintainers of bindings or FFI users, may want to be aware of.
+   git. Added by @ethomson in https://github.com/libgit2/libgit2/pull/6984
+ 
+ * Consumers can now query more information about how libgit2 was
+   compiled, and query the "backends" that libgit2 uses. Added by
+   @ethomson in https://github.com/libgit2/libgit2/pull/6971
+ 
+ ### Bug fixes
+ 
++* `git_diff_file_cb` now reports a meaningful progress value (going from 0
++  to 1 over the diff) instead of always reporting 0. Reported by @atom2ueki
++  in https://github.com/libgit2/libgit2/issues/5671
+ * Fix constness issue introduced in #6716 by @ethomson in
+   https://github.com/libgit2/libgit2/pull/6829
+ * odb: conditional `git_hash_ctx_cleanup` in `git_odb_stream` by
+   @gensmusic in https://github.com/libgit2/libgit2/pull/6836
+ * Fix shallow root maintenance during fetch by @kcsaul in
+   https://github.com/libgit2/libgit2/pull/6846
+ * Headers cleanup by @anatol in
+   https://github.com/libgit2/libgit2/pull/6842
+diff --git a/src/libgit2/diff.c b/src/libgit2/diff.c
+index e8165cb..a472129 100644
+--- a/src/libgit2/diff.c
++++ b/src/libgit2/diff.c
+@@ -133,26 +133,29 @@ int git_diff_foreach(
+ 	int error = 0;
+ 	git_diff_delta *delta;
+ 	size_t idx;
+ 
+ 	GIT_ASSERT_ARG(diff);
+ 
+ 	git_vector_foreach(&diff->deltas, idx, delta) {
+ 		git_patch *patch;
++		float progress;
+ 
+ 		/* check flags against patch status */
+ 		if (git_diff_delta__should_skip(&diff->opts, delta))
+ 			continue;
+ 
+ 		if ((error = git_patch_from_diff(&patch, diff, idx)) != 0)
+ 			break;
+ 
++		progress = (float)idx / (float)git_diff_num_deltas(diff);
++
+ 		error = git_patch__invoke_callbacks(patch, file_cb, binary_cb,
+-						    hunk_cb, data_cb, payload);
++						    hunk_cb, data_cb, progress, payload);
+ 		git_patch_free(patch);
+ 
+ 		if (error)
+ 			break;
+ 	}
+ 
+ 	return error;
+ }
+diff --git a/src/libgit2/diff_print.c b/src/libgit2/diff_print.c
+index e0f3ab5..4afe0bd 100644
+--- a/src/libgit2/diff_print.c
++++ b/src/libgit2/diff_print.c
+@@ -870,18 +870,18 @@ int git_patch_print(
+ 
+ 	GIT_ASSERT_ARG(patch);
+ 	GIT_ASSERT_ARG(print_cb);
+ 
+ 	if ((error = diff_print_info_init_frompatch(&pi, &temp, patch,
+ 						    GIT_DIFF_FORMAT_PATCH, print_cb, payload)) < 0)
+ 		goto out;
+ 
+-	if ((error = git_patch__invoke_callbacks(patch, diff_print_patch_file, diff_print_patch_binary,
+-						 diff_print_patch_hunk, diff_print_patch_line, &pi)) < 0) {
++if ((error = git_patch__invoke_callbacks(patch, diff_print_patch_file, diff_print_patch_binary,
++							 diff_print_patch_hunk, diff_print_patch_line, 0, &pi)) < 0) {
+ 		git_error_set_after_callback_function(error, "git_patch_print");
+ 		goto out;
+ 	}
+ 
+ out:
+ 	git_str_dispose(&temp);
+ 	return error;
+ }
+diff --git a/src/libgit2/patch.c b/src/libgit2/patch.c
+index a30546f..133306f 100644
+--- a/src/libgit2/patch.c
++++ b/src/libgit2/patch.c
+@@ -11,23 +11,24 @@
+ #include "diff.h"
+ 
+ int git_patch__invoke_callbacks(
+ 	git_patch *patch,
+ 	git_diff_file_cb file_cb,
+ 	git_diff_binary_cb binary_cb,
+ 	git_diff_hunk_cb hunk_cb,
+ 	git_diff_line_cb line_cb,
++	float progress,
+ 	void *payload)
+ {
+ 	int error = 0;
+ 	uint32_t i, j;
+ 
+ 	if (file_cb)
+-		error = file_cb(patch->delta, 0, payload);
++		error = file_cb(patch->delta, progress, payload);
+ 
+ 	if (error)
+ 		return error;
+ 
+ 	if ((patch->delta->flags & GIT_DIFF_FLAG_BINARY) != 0) {
+ 		if (binary_cb)
+ 			error = binary_cb(patch->delta, &patch->binary, payload);
+ 
+diff --git a/src/libgit2/patch.h b/src/libgit2/patch.h
+index 86328e8..5d78a9a 100644
+--- a/src/libgit2/patch.h
++++ b/src/libgit2/patch.h
+@@ -39,16 +39,17 @@ struct git_patch {
+ };
+ 
+ extern int git_patch__invoke_callbacks(
+ 	git_patch *patch,
+ 	git_diff_file_cb file_cb,
+ 	git_diff_binary_cb binary_cb,
+ 	git_diff_hunk_cb hunk_cb,
+ 	git_diff_line_cb line_cb,
++	float progress,
+ 	void *payload);
+ 
+ extern int git_patch_line_stats(
+ 	size_t *total_ctxt,
+ 	size_t *total_adds,
+ 	size_t *total_dels,
+ 	const git_patch *patch);
+ 
+diff --git a/tests/libgit2/diff/diffiter.c b/tests/libgit2/diff/diffiter.c
+index 991c73b..552e280 100644
+--- a/tests/libgit2/diff/diffiter.c
++++ b/tests/libgit2/diff/diffiter.c
+@@ -68,16 +68,36 @@ void test_diff_diffiter__iterate_files_2(void)
+ 		cl_assert(delta != NULL);
+ 		count++;
+ 	}
+ 	cl_assert_equal_i(8, count);
+ 
+ 	git_diff_free(diff);
+ }
+ 
++void test_diff_diffiter__iterate_files_progress(void)
++{
++	git_repository *repo = cl_git_sandbox_init("status");
++	git_diff *diff;
++	size_t d, num_d;
++	diff_expects exp = { 0 };
++
++	cl_git_pass(git_diff_index_to_workdir(&diff, repo, NULL, NULL));
++
++	num_d = git_diff_num_deltas(diff);
++	cl_assert(num_d > 1); /* need at least 2 files to test real progress */
++
++	/* iterate via the public diff_foreach so that progress is computed */
++	cl_git_pass(git_diff_foreach(diff, diff_file_cb, NULL, NULL, NULL, &exp));
++
++	cl_assert_equal_sz(num_d, (size_t)exp.files);
++
++	git_diff_free(diff);
++}
++
+ void test_diff_diffiter__iterate_files_and_hunks(void)
+ {
+ 	git_repository *repo = cl_git_sandbox_init("status");
+ 	git_diff_options opts = GIT_DIFF_OPTIONS_INIT;
+ 	git_diff *diff = NULL;
+ 	size_t d, num_d;
+ 	int file_count = 0, hunk_count = 0;
+ 
+@@ -444,10 +464,9 @@ void test_diff_diffiter__checks_options_version(void)
+ 	err = git_error_last();
+ 	cl_assert_equal_i(GIT_ERROR_INVALID, err->klass);
+ 
+ 	git_error_clear();
+ 	opts.version = 1024;
+ 	cl_git_fail(git_diff_index_to_workdir(&diff, repo, NULL, &opts));
+ 	err = git_error_last();
+ 	cl_assert_equal_i(GIT_ERROR_INVALID, err->klass);
+-}
+-
++}
+\ No newline at end of file

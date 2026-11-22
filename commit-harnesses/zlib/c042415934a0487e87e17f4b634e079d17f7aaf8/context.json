@@ -1,0 +1,24 @@
+{
+  "project": "zlib",
+  "sha": "c042415934a0487e87e17f4b634e079d17f7aaf8",
+  "parent": "8179479c6274c0041189882b8746a33e2376eaf0",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "inflate.c": [
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      176
+    ]
+  },
+  "reference": "test/infcover.c cover_wrap set-window-from-header and cover_support inflateReset",
+  "symbolic_domain": "12 symbolic payload and 64 symbolic dictionary bytes; symbolic window exponents 0..7; init wbits 0/32/15; set_dict toggle"
+}

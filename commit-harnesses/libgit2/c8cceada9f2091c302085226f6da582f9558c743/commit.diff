@@ -1,0 +1,38 @@
+commit c8cceada9f2091c302085226f6da582f9558c743
+Author:     Yvonne <yvonnelxxxx@gmail.com>
+AuthorDate: Sat Aug 29 01:16:18 2026 +0800
+Commit:     Yvonne <yvonnelxxxx@gmail.com>
+CommitDate: Sat Aug 29 01:55:00 2026 +0800
+
+    Revert "fix: misaligned-uint32_t load in sha1_compression_states"
+    
+    This reverts commit c0d9b86cfcf3cb348d3ffac09dab404a8006423f.
+
+diff --git a/src/util/hash/sha1dc/sha1.c b/src/util/hash/sha1dc/sha1.c
+index cfe37c4..9298227 100644
+--- a/src/util/hash/sha1dc/sha1.c
++++ b/src/util/hash/sha1dc/sha1.c
+@@ -1833,18 +1833,23 @@ void SHA1DCUpdate(SHA1_CTX *ctx, const char *buf, size_t len)
+ 		sha1_process(ctx, (uint32_t*)(ctx->buffer));
+ 		buf += fill;
+ 		len -= fill;
+ 		left = 0;
+ 	}
+ 	while (len >= 64)
+ 	{
+ 		ctx->total += 64;
++
++#if defined(SHA1DC_ALLOW_UNALIGNED_ACCESS)
++		sha1_process(ctx, (uint32_t*)(buf));
++#else
+ 		memcpy(ctx->buffer, buf, 64);
+ 		sha1_process(ctx, (uint32_t*)(ctx->buffer));
++#endif /* defined(SHA1DC_ALLOW_UNALIGNED_ACCESS) */
+ 		buf += 64;
+ 		len -= 64;
+ 	}
+ 	if (len > 0)
+ 	{
+ 		ctx->total += len;
+ 		memcpy(ctx->buffer + left, buf, len);
+ 	}

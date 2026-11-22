@@ -1,0 +1,237 @@
+commit 8e3d27245653f20e9e35f43e50d67f741642ab29
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Thu Oct 29 21:32:48 2026 -0700
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Thu Oct 29 21:32:48 2026 -0700
+
+    lz4frame: no history save after the last block of a frame
+    
+    Decoding linked blocks with a dictionary, the history (end of the dictionary,
+    then the block : up to 64 KB) is copied into tmpOutBuffer after each block
+    smaller than 64 KB, for the next block. After the last block, this copy is
+    useless, and costs as much as decoding a small block.
+    
+    It's no longer done when the frame's endMark follows the block within input :
+    the same invocation then reads it, which ends the frame. When a block follows,
+    or the endMark is not available yet, nothing changes.
+    
+    Zen 4, gcc 11, level 1, trained dictionary : 4 KB frames 3.16 -> 1.57 us,
+    16 KB frames 6.91 -> 5.37 us ; unchanged for 64 KB frames, and for frames of
+    1 KB blocks (autoFlush), with or without dictionary.
+    
+    New test decompress_endMarkAfterLastBlock : last block compressed or stored,
+    followed by another block or not, with or without block checksums,
+    64 KB or 1000-byte dictionary, outputs of 1 byte to 73 KB,
+    input ending right before the endMark.
+
+diff --git a/NEWS b/NEWS
+index ee3b224..ab46d4a 100644
+--- a/NEWS
++++ b/NEWS
+@@ -35,16 +35,17 @@ perf : faster compression at fast levels without dictionary (+1% to +7%), propos
+ perf : faster compression of 2-4 KB blocks with `LZ4_attach_dictionary()` (+3% to +30% on Zen 4)
+ perf : fast levels with an external dictionary (CDict, `LZ4_attach_dictionary()`, `LZ4_loadDict()`, ring buffers) : faster 4-16 KB blocks with gcc (+29% to +35%), 64 KB blocks with gcc (+12%), 256 KB to 4 MB blocks (+4% with gcc, +10% with clang) on Zen 4
+ perf : `LZ4_attach_HC_dictionary()` copies the dictionary's tables from 4 KB blocks (2 KB at level 11, 1 KB at level 12) : level 2 compresses ~2.5% better at 4 KB, levels 11-12 up to 2x faster with a useful dictionary, level 10 slower at 4 KB (-3% to -11%)
+ perf : level 2 compresses better (~0.2-1.5%), at similar speed (-3% to +1% on Zen 4)
+ perf : faster levels 11 (~+25%) and 12 (~+10%)
+ perf : `--favor-decSpeed` : faster decompression (~+2-4% at level 12), with fewer sequences
+ perf : `lz4` multithreaded compression relies on liblz4, reading files in place (memory-mapped, `--[no-]mmap`) : faster at fast levels
+ perf : lz4frame `autoFlush` with linked blocks keeps 64 KB of history across updates < 64 KB of unstable input : compresses as stable input does (1 KB updates of silesia.tar : -13% and +50% speed at level 1, -25% at level 9)
++perf : lz4frame decompression of small frames with a dictionary and linked blocks no longer saves the history of the last block (4 KB frames : 2x faster, 16 KB : +28% on Zen 4)
+ api  : lz4frame compression accepts any `dstCapacity` : `LZ4F_compressFrame()` and `LZ4F_compressUpdate()` fail only if the output doesn't fit
+ api  : `LZ4F_flush()` and `LZ4F_compressEnd()` fill `dstBuffer` or complete : below `LZ4F_compressBound(0)`, invoke them again while they return `dstCapacity`
+ api  : `LZ4F_ERROR_dstMaxSize_tooSmall` renamed `LZ4F_ERROR_dstCapacity_tooSmall` (former name still supported)
+ api  : lz4frame : after an error, and outside of a frame, compression operations fail until `LZ4F_compressBegin()`
+ api  : lz4frame output no longer depends on the compression context's history
+ api  : new static functions `LZ4F_cctx_size()` and `LZ4F_dctx_size()`, by @felixhandte
+ api  : new static function `LZ4F_resumeFrame()` : resume decoding from any block start, for random access within frames
+ api  : `lz4file` : new static functions `LZ4F_seek()` and `LZ4F_tell()`, for random access within compressed files
+diff --git a/lib/lz4frame.c b/lib/lz4frame.c
+index 1625ec2..d80cf2f 100644
+--- a/lib/lz4frame.c
++++ b/lib/lz4frame.c
+@@ -3049,16 +3049,25 @@ static void LZ4F_updateDict(LZ4F_dctx* dctx,
+         memcpy(dctx->tmpOutBuffer, dctx->dict + dctx->dictSize - preserveSize, preserveSize);
+         memcpy(dctx->tmpOutBuffer + preserveSize, dstPtr, dstSize);
+         dctx->dict = dctx->tmpOutBuffer;
+         dctx->dictSize = preserveSize + dstSize;
+     }
+ }
+ 
+ 
++/* LZ4F_endMarkFollows() :
++ * the frame's endMark is within input, right after the block just output (after @skip bytes : its block checksum, if not consumed yet) :
++ * no block follows, so the history of linked blocks is no longer needed (saving it can cost as much as decoding a small block).
++ * Only valid once the block is entirely output : the same invocation then reads the endMark, which ends the frame. */
++static int LZ4F_endMarkFollows(const BYTE* srcPtr, const BYTE* srcEnd, size_t skip)
++{
++    return ((size_t)(srcEnd - srcPtr) >= skip + BHSize) && (LZ4F_readLE32(srcPtr + skip) == 0);
++}
++
+ /* LZ4F_decodeBlock() :
+  * Decode compressed block @src (block checksum excluded) into @dst (capacity >= maxBlockSize),
+  * using current dictionary, and update content checksum and remaining frame size.
+  * @return : decoded size, or an error code (testable with LZ4F_isError())
+  */
+ static size_t LZ4F_decodeBlock(LZ4F_dctx* dctx, const BYTE* src, size_t srcSize, BYTE* dst)
+ {
+     const char* dict = (const char*)dctx->dict;
+@@ -3279,18 +3288,20 @@ size_t LZ4F_decompress(LZ4F_dctx* dctx,
+                     memcpy(dstPtr, srcPtr, sizeToCopy);
+                     if (dctx->frameInfo.blockChecksumFlag && !dctx->skipBlockChecksum)
+                         (void)XXH32_update(&dctx->blockChecksum, srcPtr, sizeToCopy);
+                     if (dctx->frameInfo.contentChecksumFlag && !dctx->skipContentChecksum)
+                         (void)XXH32_update(&dctx->xxh, srcPtr, sizeToCopy);
+                     if (dctx->frameInfo.contentSize)
+                         dctx->frameRemainingSize -= sizeToCopy;
+ 
+-                    /* history management (linked blocks only)*/
+-                    if (dctx->frameInfo.blockMode == LZ4F_blockLinked) {
++                    /* history management (linked blocks only), unless the frame ends with this block */
++                    if ( (dctx->frameInfo.blockMode == LZ4F_blockLinked)
++                      && !( (sizeToCopy == dctx->tmpInTarget)
++                         && LZ4F_endMarkFollows(srcPtr + sizeToCopy, srcEnd, dctx->frameInfo.blockChecksumFlag * BFSize) ) ) {
+                         LZ4F_updateDict(dctx, dstPtr, sizeToCopy, dstStart, 0);
+                     }
+                     srcPtr += sizeToCopy;
+                     dstPtr += sizeToCopy;
+                 }
+                 if (sizeToCopy == dctx->tmpInTarget) {   /* all done */
+                     if (dctx->frameInfo.blockChecksumFlag)
+                         dctx->dStage = dstage_getBlockChecksum;
+@@ -3364,18 +3375,19 @@ size_t LZ4F_decompress(LZ4F_dctx* dctx,
+             if ( ((size_t)(dstEnd-dstPtr) >= dctx->maxBlockSize)
+                  /* unless the dictionary is stored in tmpOut:
+                   * in which case it's faster to decode within tmpOut
+                   * to benefit from prefix speedup */
+               && !(dctx->dict!= NULL && (const BYTE*)dctx->dict + dctx->dictSize == dctx->tmpOut) )
+             {   size_t const decodedSize = LZ4F_decodeBlock(dctx, selectedIn, dctx->tmpInTarget, dstPtr);
+                 FORWARD_IF_ERROR(decodedSize);
+ 
+-                /* dictionary management */
+-                if (dctx->frameInfo.blockMode==LZ4F_blockLinked) {
++                /* dictionary management, unless the frame ends with this block */
++                if ( (dctx->frameInfo.blockMode==LZ4F_blockLinked)
++                  && !LZ4F_endMarkFollows(srcPtr, srcEnd, 0) ) {
+                     LZ4F_updateDict(dctx, dstPtr, decodedSize, dstStart, 0);
+                 }
+ 
+                 dstPtr += decodedSize;
+                 dctx->dStage = dstage_getBlockHeader;  /* end of block, let's get another one */
+                 break;
+             }
+ 
+@@ -3405,18 +3417,20 @@ size_t LZ4F_decompress(LZ4F_dctx* dctx,
+             /* fall-through */
+ 
+         case dstage_flushOut:  /* flush decoded data from tmpOut to dstBuffer */
+             DEBUGLOG(6, "dstage_flushOut");
+             if (dstPtr != NULL) {
+                 size_t const sizeToCopy = MIN(dctx->tmpOutSize - dctx->tmpOutStart, (size_t)(dstEnd-dstPtr));
+                 memcpy(dstPtr, dctx->tmpOut + dctx->tmpOutStart, sizeToCopy);
+ 
+-                /* dictionary management */
+-                if (dctx->frameInfo.blockMode == LZ4F_blockLinked)
++                /* dictionary management, unless the frame ends with this block */
++                if ( (dctx->frameInfo.blockMode == LZ4F_blockLinked)
++                  && !( (dctx->tmpOutStart + sizeToCopy == dctx->tmpOutSize)
++                     && LZ4F_endMarkFollows(srcPtr, srcEnd, 0) ) )
+                     LZ4F_updateDict(dctx, dstPtr, sizeToCopy, dstStart, 1 /*withinTmp*/);
+ 
+                 dctx->tmpOutStart += sizeToCopy;
+                 dstPtr += sizeToCopy;
+             }
+             if (dctx->tmpOutStart == dctx->tmpOutSize) { /* all flushed */
+                 dctx->dStage = dstage_getBlockHeader;  /* get next block */
+                 break;
+diff --git a/tests/unit/unittest_lz4frame.c b/tests/unit/unittest_lz4frame.c
+index 5a9844b..023141b 100644
+--- a/tests/unit/unittest_lz4frame.c
++++ b/tests/unit/unittest_lz4frame.c
+@@ -1146,16 +1146,86 @@ TEST(decompress_historyIntoSmallOutputs)
+                 ASSERT_MSG(!memcmp(decoded, src, srcSize), "blocks of %u bytes, dictionary %u, outputs %u, reused output %i : corrupted",
+                            (unsigned)blockSize, (unsigned)withDict, (unsigned)oi, reuse);
+                 UT_release(dctx);
+             }
+         }
+     }
+ }
+ 
++/* linked blocks with a dictionary : the history isn't saved after the last block, when the endMark follows it within input,
++ * but it must be whenever a block follows : compressed, or stored uncompressed (containing zeros, like an endMark),
++ * with or without block checksums, decoded directly into the output, into outputs smaller than a block,
++ * or with input ending right before the endMark */
++TEST(decompress_endMarkAfterLastBlock)
++{
++    static const size_t dictSizes[] = { 64 KB, 1000 };   /* small dictionary : history shorter than 64 KB */
++    size_t const partSize = 3000;
++    size_t const decodedCapacity = 64 KB + 3 * 3000;   /* >= block size : blocks are decoded directly into it */
++    static const size_t outSizes[] = { 1, 7, 64 KB + 3 * 3000 };
++    BYTE* const dictBuffer = (BYTE*)UT_noise(64 KB);
++    BYTE* const smallDict = (BYTE*)UT_malloc(1000);   /* end of dictBuffer, allocated apart : sanitizers detect reads before it */
++    BYTE* const src = (BYTE*)UT_malloc(3 * partSize);
++    BYTE* const decoded = (BYTE*)UT_malloc(decodedCapacity);
++    size_t const capacity = LZ4F_compressFrameBound(3 * partSize, NULL) + 3 * (LZ4F_BLOCK_HEADER_SIZE + LZ4F_BLOCK_CHECKSUM_SIZE);
++    BYTE* const frame = (BYTE*)UT_malloc(capacity);
++    LZ4F_cctx* const cctx = newCctx();
++    size_t i, di, nbParts, crc;
++    /* part 1 : last 1000 bytes of the dictionary, repeated, modified ;
++     * part 2 : noise containing 4 zero bytes every 600 bytes : stored uncompressed, it remains history ;
++     * part 3 : end of part 1 and beginning of part 2, modified : references both */
++    for (i = 0; i < partSize; i++) src[i] = (i % 100) ? dictBuffer[64 KB - 1000 + i % 1000] : (BYTE)UT_rand();
++    for (i = 0; i < partSize; i++) src[partSize + i] = (i % 600 < 4) ? 0 : (BYTE)UT_rand();
++    for (i = 0; i < partSize; i++) src[2 * partSize + i] = (i % 100) ? src[partSize / 2 + i] : (BYTE)UT_rand();
++    memcpy(smallDict, dictBuffer + 64 KB - 1000, 1000);
++    for (di = 0; di < ARRAY_SIZE(dictSizes); di++)
++    for (nbParts = 1; nbParts <= 3; nbParts++)
++    for (crc = 0; crc <= 1; crc++) {
++        size_t const dictSize = dictSizes[di];
++        const BYTE* const dict = (dictSize == 1000) ? smallDict : dictBuffer;
++        LZ4F_preferences_t prefs = LZ4F_INIT_PREFERENCES;   /* linked blocks */
++        size_t const srcSize = nbParts * partSize;
++        size_t ends[8];
++        size_t frameSize, p, oi;
++        prefs.autoFlush = 1;   /* a block per part */
++        prefs.frameInfo.blockChecksumFlag = (LZ4F_blockChecksum_t)crc;
++        frameSize = LZ4F_OK(LZ4F_compressBegin_usingDict(cctx, frame, capacity, dict, dictSize, &prefs));
++        for (p = 0; p < nbParts; p++)
++            frameSize += LZ4F_OK(LZ4F_compressUpdate(cctx, frame + frameSize, capacity - frameSize, src + p * partSize, partSize, NULL));
++        frameSize += LZ4F_OK(LZ4F_compressEnd(cctx, frame + frameSize, capacity - frameSize, NULL));
++        ASSERT_EQ(frameElementEnds(ends, ARRAY_SIZE(ends), frame, frameSize), nbParts + 2);   /* header, blocks, endMark */
++        for (p = 0; p < nbParts; p++)   /* part 2 is stored uncompressed, the others are compressed */
++            ASSERT_EQ(readLE32(frame + ends[p]) >> 31, (unsigned)(p == 1));
++        assertRequiresDict(frame, frameSize, srcSize);
++        for (oi = 0; oi < ARRAY_SIZE(outSizes); oi++) {
++            LZ4F_dctx* const dctx = newDctx();
++            memset(decoded, 0, srcSize);
++            ASSERT_EQ(decompressIntoChunks(dctx, decoded, decodedCapacity, frame, frameSize, dict, dictSize, outSizes[oi], 0), srcSize);
++            ASSERT_MSG(!memcmp(decoded, src, srcSize), "dictionary of %u bytes, %u parts, block checksums %u, outputs of %u bytes : corrupted",
++                       (unsigned)dictSize, (unsigned)nbParts, (unsigned)crc, (unsigned)outSizes[oi]);
++            UT_release(dctx);
++        }
++        {   /* input ends right before the endMark : the history of the last block is saved, as before */
++            LZ4F_dctx* const dctx = newDctx();
++            size_t const endMarkPos = frameSize - LZ4F_BLOCK_HEADER_SIZE;
++            size_t cSize = endMarkPos, dSize = decodedCapacity;
++            memset(decoded, 0, srcSize);
++            ASSERT(LZ4F_OK(LZ4F_decompress_usingDict(dctx, decoded, &dSize, frame, &cSize, dict, dictSize, NULL)) != 0);
++            ASSERT_EQ(cSize, endMarkPos);
++            ASSERT_EQ(dSize, srcSize);
++            cSize = LZ4F_BLOCK_HEADER_SIZE;
++            dSize = decodedCapacity - srcSize;
++            ASSERT_EQ(LZ4F_OK(LZ4F_decompress_usingDict(dctx, decoded + srcSize, &dSize, frame + endMarkPos, &cSize, dict, dictSize, NULL)), 0);
++            ASSERT_EQ(dSize, 0);
++            ASSERT(!memcmp(decoded, src, srcSize));
++            UT_release(dctx);
++        }
++    }
++}
++
+ /* feeding exactly the hinted nb of bytes : each invocation consumes all of them,
+  * frames end exactly where the hint becomes 0, and each block is decoded by a single invocation */
+ TEST(decompress_followingHints)
+ {
+     size_t const payloadSize = 100;
+     size_t const srcSize = 200 KB;
+     const void* const src = UT_sample(srcSize);
+     BYTE* const decoded = (BYTE*)UT_malloc(srcSize);

@@ -1,0 +1,31 @@
+commit 2022b9de9825664cb15cda72ec5e23832870c62f
+Author:     Mark Adler <git@madler.net>
+AuthorDate: Tue Nov 3 10:15:28 2026 -0800
+Commit:     Mark Adler <git@madler.net>
+CommitDate: Tue Nov 3 10:17:10 2026 -0800
+
+    Correct sign of temporary variable in deflate.c.
+
+diff --git a/deflate.c b/deflate.c
+index b8d3f41..7d8d027 100644
+--- a/deflate.c
++++ b/deflate.c
+@@ -670,17 +670,17 @@ int ZEXPORT deflateResetKeep(z_streamp strm) {
+ #endif
+         adler32(0L, Z_NULL, 0);
+     s->last_flush = -2;
+ 
+     s->gzhead = Z_NULL;
+ 
+     {
+         /* Retain the hash work done for level 0. */
+-        int matches = s->level == 0 ? s->matches : 0;
++        uInt matches = s->level == 0 ? s->matches : 0;
+         _tr_init(s);
+         s->matches = matches;
+     }
+ 
+     /* Keep the window and the hash, but drop what was left unfinished */
+     s->block_start = (long)s->strstart;
+     s->lookahead = 0;
+     s->match_length = s->prev_length = MIN_MATCH-1;

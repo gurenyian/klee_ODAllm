@@ -1,0 +1,27 @@
+{
+  "project": "libgit2",
+  "sha": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+  "parent": "95ff8c2baceb270469657663ded9934d5faf5627",
+  "tests": [
+    "tests/libgit2/config/read.c",
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/libgit2/config.c": [
+      1434,
+      1435,
+      1440,
+      1441,
+      1446,
+      1447
+    ]
+  },
+  "reference": "tests/libgit2/config/read.c test_config_read__number_suffix_overflow; src/libgit2/config.c git_config_parse_int64",
+  "symbolic_domain": "raw 23-byte symbolic string mode + structured symbolic signed 1..16-digit string with k/K/m/M/g/G suffixes"
+}

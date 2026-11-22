@@ -1,0 +1,46 @@
+commit 2fd31f00740ea183b640f3f5c12659420e189c76
+Author:     Jason Gross <jason@theorem.dev>
+AuthorDate: Mon Nov 2 17:08:31 2026 -0800
+Commit:     Mark Adler <git@madler.net>
+CommitDate: Mon Nov 2 17:15:12 2026 -0800
+
+    Avoid a possible out-of-bounds write after inflateReset().
+    
+    If inflate() was asked to get the window size from the zlib header,
+    and that size was invalid, inflateReset() or inflateSync() would
+    retain it, and a subsequent inflateGetDictionary() could write past
+    a user-supplied 32K buffer.
+    
+    Reported by Theorem (THM-ZLIB-001).
+
+diff --git a/inflate.c b/inflate.c
+index f3ac3f9..1aed584 100644
+--- a/inflate.c
++++ b/inflate.c
+@@ -540,23 +540,23 @@ int ZEXPORT inflate(z_streamp strm, int flush) {
+             }
+             if (BITS(4) != Z_DEFLATED) {
+                 strm->msg = (z_const char *)"unknown compression method";
+                 state->mode = BAD;
+                 break;
+             }
+             DROPBITS(4);
+             len = BITS(4) + 8;
+-            if (state->wbits == 0)
+-                state->wbits = len;
+-            if (len > 15 || len > state->wbits) {
++            if (len > 15 || (state->wbits != 0 && len > state->wbits)) {
+                 strm->msg = (z_const char *)"invalid window size";
+                 state->mode = BAD;
+                 break;
+             }
++            if (state->wbits == 0)
++                state->wbits = len;
+             state->dmax = 1U << len;
+             state->flags = 0;               /* indicate zlib header */
+             Tracev((stderr, "inflate:   zlib header ok\n"));
+             strm->adler = state->check = adler32(0L, Z_NULL, 0);
+             state->mode = hold & 0x200 ? DICTID : TYPE;
+             INITBITS();
+             break;
+ #ifdef GUNZIP

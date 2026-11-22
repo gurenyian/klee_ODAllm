@@ -1,0 +1,19 @@
+{
+  "project": "zlib",
+  "sha": "2fd31f00740ea183b640f3f5c12659420e189c76",
+  "parent": "1e4178b27f458904d3d2e2256a831708912e8b1a",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "inflate.c": [
+      548,
+      553,
+      554
+    ]
+  },
+  "reference": "test/infcover.c cover_wrap bad zlib window and set-window-from-header cases",
+  "symbolic_domain": "8 symbolic header bytes; length 2..8; wbits in {0,9,12,15}; symbolic inflateSync toggle; 32KiB dictionary buffer"
+}

@@ -1,0 +1,17 @@
+{
+  "project": "zlib",
+  "sha": "2022b9de9825664cb15cda72ec5e23832870c62f",
+  "parent": "bd5cbdd142f34181c1dbf8e3f8ca4b1821387a52",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "deflate.c": [
+      678
+    ]
+  },
+  "reference": "test/example.c test_flush; deflate.c deflateResetKeep level-zero matches",
+  "symbolic_domain": "32 symbolic bytes; length 0..32; capacity 1..256; compression level 0..2; windowBits=9 memLevel=1"
+}

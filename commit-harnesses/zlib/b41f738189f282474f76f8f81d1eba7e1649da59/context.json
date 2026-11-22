@@ -1,0 +1,17 @@
+{
+  "project": "zlib",
+  "sha": "b41f738189f282474f76f8f81d1eba7e1649da59",
+  "parent": "5115fe785da449ddfe71b4fae8d6d4d8b20647b0",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "crc32.c": [
+      689
+    ]
+  },
+  "reference": "test/example.c test_flush and CRC API; crc32.c crc32_z braid threshold",
+  "symbolic_domain": "128 symbolic bytes; length 0..120; alignment 0..7; arbitrary unsigned long initial CRC"
+}

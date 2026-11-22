@@ -1,0 +1,31 @@
+commit a64f4f5fe02d7f897fddbf6deed64a3fd6cae3e6
+Author:     Patrick Woo-Sam <pwoosam5@icloud.com>
+AuthorDate: Thu Sep 17 15:31:55 2026 -0700
+Commit:     GitHub <noreply@github.com>
+CommitDate: Thu Sep 17 15:31:55 2026 -0700
+
+    Fix cached memory retrieval in settings.c
+
+diff --git a/src/libgit2/settings.c b/src/libgit2/settings.c
+index a00ceda..9b97288 100644
+--- a/src/libgit2/settings.c
++++ b/src/libgit2/settings.c
+@@ -173,17 +173,17 @@ int git_libgit2_opts(int key, ...)
+ 		git_cache__max_storage = va_arg(ap, ssize_t);
+ 		break;
+ 
+ 	case GIT_OPT_ENABLE_CACHING:
+ 		git_cache__enabled = (va_arg(ap, int) != 0);
+ 		break;
+ 
+ 	case GIT_OPT_GET_CACHED_MEMORY:
+-		*(va_arg(ap, ssize_t *)) = git_cache__current_storage.val;
++		*(va_arg(ap, ssize_t *)) = git_atomic_ssize_get(&git_cache__current_storage);
+ 		*(va_arg(ap, ssize_t *)) = git_cache__max_storage;
+ 		break;
+ 
+ 	case GIT_OPT_GET_TEMPLATE_PATH:
+ 		{
+ 			git_buf *out = va_arg(ap, git_buf *);
+ 			git_str str = GIT_STR_INIT;
+ 			const git_str *tmp;

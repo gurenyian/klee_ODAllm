@@ -1,0 +1,36 @@
+{
+  "project": "lz4",
+  "sha": "8e3d27245653f20e9e35f43e50d67f741642ab29",
+  "parent": "e6218a252e393060b4b39174c0172537d69ad87c",
+  "tests": [
+    "tests/unit/unittest_lz4frame.c",
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c"
+  ],
+  "changes": {
+    "lib/lz4frame.c": [
+      3057,
+      3058,
+      3059,
+      3060,
+      3061,
+      3062,
+      3063,
+      3064,
+      3065,
+      3296,
+      3297,
+      3298,
+      3299,
+      3383,
+      3384,
+      3385,
+      3425,
+      3426,
+      3427,
+      3428
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4frame.c decompress_endMarkAfterLastBlock; lib/lz4frame.c LZ4F_endMarkFollows in copyDirect/getCBlock/flushOut",
+  "symbolic_domain": "16 payload + 32 dict + 8 trailing symbolic bytes; linked/independent; block checksum; raw/compressed; small vs 64KB+ dst; endMark vs trailing"
+}

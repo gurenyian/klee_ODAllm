@@ -1,0 +1,108 @@
+commit 421e5d7a025369a663d33bd9c17938d66995eb4c
+Author:     Yann Collet <cyan@meta.com>
+AuthorDate: Wed Nov 11 16:00:56 2026 -0800
+Commit:     Yann Collet <cyan@meta.com>
+CommitDate: Wed Nov 11 16:00:56 2026 -0800
+
+    lz4: dictionary matches decoded with a wild copy
+    
+    In the fast decoding loop, a match starting within an external dictionary
+    was copied with memmove() : a function call per match, for matches which are mostly short.
+    When the match lies entirely within the dictionary, and the dictionary holds
+    16 more bytes after it, it's now copied by 16-byte chunks, like matches within the block.
+    Writing up to 16 bytes beyond the match is allowed : the fast loop keeps
+    FASTLOOP_SAFE_DISTANCE bytes after it. Other dictionary matches still use memmove().
+    
+    Since v1.10.0, LZ4F_createCDict() references the dictionary with LZ4_loadDictSlow() (f8a0a37c) :
+    compression finds more dictionary matches, and compresses ~2% better,
+    but decompression became slower, by up to -8% on enwik9 with 8 KB blocks.
+    This change more than recovers it.
+    
+    Decompression speed, AMD EPYC Genoa, gcc 11 / clang 22 (make -C lib liblz4.a),
+    64 KB dictionary trained by zstd, median of 3 rounds.
+    Blocks compressed with LZ4_attach_dictionary() (block API)
+    or frames with LZ4F_compressFrame_usingCDict() (lz4frame) :
+    
+                             2 KB         4 KB         16 KB        64 KB
+    silesia, block API    +11% / +11%  +10% /  +9%   +5% /  +6%   +1% /  +3%
+    silesia, lz4frame      +6% / +10%   +5% /  +9%   +1% /  +5%    0% /  +3%
+    enwik9, block API     +35% / +38%  +30% / +32%  +24% / +27%  +11% / +11%
+    enwik9, lz4frame      +31% / +36%  +25% / +33%  +16% / +23%   +6% / +12%
+    
+    With a 16 KB dictionary of raw samples : +7% to +28% at 2-4 KB, +2% to +18% at 16 KB,
+    +1% to +8% at 64 KB. Decompression without dictionary and compression are unchanged.
+
+diff --git a/NEWS b/NEWS
+index 82edd42..0aabac3 100644
+--- a/NEWS
++++ b/NEWS
+@@ -1,10 +1,11 @@
+ v1.11.2
+ fix  : `lz4 -l` started a thread per core at once, and could fail under a limit of processes, notably from standard input (since v1.10.0)
++perf : faster decompression with a dictionary (up to +38% on small blocks)
+ 
+ v1.11.1
+ fix  : `LZ4_resetStreamHC()` could write out of bounds at levels >= 10, on a state containing garbage (since v1.11.0)
+ perf : faster decompression on ppc64 (+12% to +24% on silesia), `LZ4_FAST_DEC_LOOP` enabled, by @runlevel5
+ perf : `lz4 -l` compresses small files up to 10x faster : no more threads than blocks
+ api  : restored the unprefixed lz4frame enums and types (`LZ4F_ENABLE_OBSOLETE_ENUMS`), employed by zstd, now deprecated (compilation warning), reported by @diizzyy
+ cli  : help (`-h`, `-H`, `--help`) outputs to stdout, requested by @tansy
+ cli  : `--list` reads standard input again (since v1.10.0)
+diff --git a/lib/lz4.c b/lib/lz4.c
+index 2ab4a11..17069b1 100644
+--- a/lib/lz4.c
++++ b/lib/lz4.c
+@@ -551,16 +551,28 @@ LZ4_wildCopy32(void* dstPtr, const void* srcPtr, void* dstEnd)
+ {
+     BYTE* d = (BYTE*)dstPtr;
+     const BYTE* s = (const BYTE*)srcPtr;
+     BYTE* const e = (BYTE*)dstEnd;
+ 
+     do { LZ4_memcpy(d,s,16); LZ4_memcpy(d+16,s+16,16); d+=32; s+=32; } while (d<e);
+ }
+ 
++/* customized variant of memcpy, which can overwrite up to 16 bytes beyond dstEnd,
++ * for non-overlapping buffers */
++LZ4_FORCE_INLINE void
++LZ4_wildCopy16(void* dstPtr, const void* srcPtr, void* dstEnd)
++{
++    BYTE* d = (BYTE*)dstPtr;
++    const BYTE* s = (const BYTE*)srcPtr;
++    BYTE* const e = (BYTE*)dstEnd;
++
++    do { LZ4_memcpy(d,s,16); d+=16; s+=16; } while (d<e);
++}
++
+ /* LZ4_memcpy_using_offset()  presumes :
+  * - dstEnd >= dstPtr + MINMATCH
+  * - there is at least 12 bytes available to write after dstEnd */
+ LZ4_FORCE_INLINE void
+ LZ4_memcpy_using_offset(BYTE* dstPtr, const BYTE* srcPtr, BYTE* dstEnd, const size_t offset)
+ {
+     BYTE v[8];
+ 
+@@ -2376,17 +2388,24 @@ LZ4_decompress_generic(
+             assert(op + ml < oend - FASTLOOP_SAFE_DISTANCE);
+ 
+             if ( checkOffset && (unlikely(match + dictSize < lowPrefix)) ) {
+                 DEBUGLOG(5, "Error : pos=%zi, offset=%zi => outside buffers", op-lowPrefix, op-match);
+                 goto _offset_error;
+             }
+             /* match starting within external dictionary */
+             if ((dict==usingExtDict) && (match < lowPrefix)) {
++                size_t const inDict = (size_t)(lowPrefix - match);
+                 assert(dictEnd != NULL);
++                if (ml + 16 <= inDict) {
++                    /* match within dictionary, followed by 16 more bytes of dictionary : wild copy */
++                    LZ4_wildCopy16(op, dictEnd - inDict, op + ml);
++                    op += ml;
++                    continue;
++                }
+                 op = LZ4_copyExtDictMatch(op, match, ml, lowPrefix, dictEnd);
+                 continue;
+             }
+ 
+             /* copy match within block */
+             cpy = op + ml;
+ 
+             assert((op <= oend) && (oend-op >= 64));

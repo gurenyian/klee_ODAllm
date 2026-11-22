@@ -1,0 +1,2905 @@
+{
+  "window_start": "2025-11-12T00:00:00+08:00",
+  "projects": {
+    "zlib": {
+      "repository": "https://github.com/madler/zlib",
+      "head": "99623ef7097352da7993ba614161fd6a311e046e",
+      "cases": [
+        {
+          "sha": "b41f738189f282474f76f8f81d1eba7e1649da59",
+          "parent": "5115fe785da449ddfe71b4fae8d6d4d8b20647b0",
+          "date": "2026-11-03T14:33:08-08:00",
+          "title": "Avoid conversion warning on crc32.c assignment.",
+          "workload": 1,
+          "apis": [
+            "crc32"
+          ],
+          "reason": "CRC-32 implementation called by crc32",
+          "changes": {
+            "crc32.c": [
+              689
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/b41f738189f282474f76f8f81d1eba7e1649da59/harness.c",
+          "reference": "test/example.c test_flush and CRC API; crc32.c crc32_z braid threshold",
+          "symbolic_domain": "128 symbolic bytes; length 0..120; alignment 0..7; arbitrary unsigned long initial CRC"
+        },
+        {
+          "sha": "2022b9de9825664cb15cda72ec5e23832870c62f",
+          "parent": "bd5cbdd142f34181c1dbf8e3f8ca4b1821387a52",
+          "date": "2026-11-03T10:17:10-08:00",
+          "title": "Correct sign of temporary variable in deflate.c.",
+          "workload": 2,
+          "apis": [
+            "deflate",
+            "deflatePrime",
+            "deflateSetDictionary",
+            "deflateReset",
+            "deflateResetKeep",
+            "deflateCopy"
+          ],
+          "reason": "deflateResetKeep stream-state handling",
+          "changes": {
+            "deflate.c": [
+              678
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/2022b9de9825664cb15cda72ec5e23832870c62f/harness.c",
+          "reference": "test/example.c test_flush; deflate.c deflateResetKeep level-zero matches",
+          "symbolic_domain": "32 symbolic bytes; length 0..32; capacity 1..256; compression level 0..2; windowBits=9 memLevel=1"
+        },
+        {
+          "sha": "2fd31f00740ea183b640f3f5c12659420e189c76",
+          "parent": "1e4178b27f458904d3d2e2256a831708912e8b1a",
+          "date": "2026-11-02T17:15:12-08:00",
+          "title": "Avoid a possible out-of-bounds write after inflateReset().",
+          "workload": 3,
+          "apis": [
+            "inflate",
+            "inflatePrime",
+            "inflateSetDictionary",
+            "inflateSync",
+            "inflateReset"
+          ],
+          "reason": "inflate window handling",
+          "changes": {
+            "inflate.c": [
+              548,
+              553,
+              554
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/2fd31f00740ea183b640f3f5c12659420e189c76/harness.c",
+          "reference": "test/infcover.c cover_wrap bad zlib window and set-window-from-header cases",
+          "symbolic_domain": "8 symbolic header bytes; length 2..8; wbits in {0,9,12,15}; symbolic inflateSync toggle; 32KiB dictionary buffer"
+        },
+        {
+          "sha": "1e4178b27f458904d3d2e2256a831708912e8b1a",
+          "parent": "ea1bfb6bdc6e7dc05932021efeea84c55c84c0c3",
+          "date": "2026-11-02T16:23:52-08:00",
+          "title": "Fix deflateResetKeep() when used in the middle of a stream.",
+          "workload": 2,
+          "apis": [
+            "deflate",
+            "deflatePrime",
+            "deflateSetDictionary",
+            "deflateReset",
+            "deflateResetKeep",
+            "deflateCopy"
+          ],
+          "reason": "deflateResetKeep during compression",
+          "changes": {
+            "deflate.c": [
+              676,
+              677,
+              678,
+              679,
+              680,
+              681,
+              682,
+              683,
+              684,
+              685,
+              686,
+              687,
+              699
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/1e4178b27f458904d3d2e2256a831708912e8b1a/harness.c",
+          "reference": "test/example.c test_flush/test_large_deflate; deflate.c unfinished stream reset",
+          "symbolic_domain": "48 symbolic bytes; split 0..48; capacity 1..256; level 0..2; NO_FLUSH or SYNC_FLUSH; windowBits=9 memLevel=1"
+        },
+        {
+          "sha": "aaa772ce5c6d0023204c6ee45c59cf70c8372c51",
+          "parent": "1e75b822deb86e13338ec50b0274668098f344a9",
+          "date": "2026-11-01T20:38:14-08:00",
+          "title": "Honor the promise to detect a bad deflateSetDictionary() call.",
+          "workload": 2,
+          "apis": [
+            "deflate",
+            "deflatePrime",
+            "deflateSetDictionary",
+            "deflateReset",
+            "deflateResetKeep",
+            "deflateCopy"
+          ],
+          "reason": "deflateSetDictionary validation",
+          "changes": {
+            "deflate.c": [
+              570,
+              571
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/aaa772ce5c6d0023204c6ee45c59cf70c8372c51/harness.c",
+          "reference": "test/example.c test_dict_deflate; deflateSetDictionary wrapper and mid-stream rejection",
+          "symbolic_domain": "24 input and 32 dictionary symbolic bytes; lengths 0..24/0..32; out_cap 1..256; wrappers -9/9/25; memLevel=1; level 0..1; 3 timings"
+        },
+        {
+          "sha": "066e0b68a6c26d6b737bfad2ba395eb1317ca645",
+          "parent": "ec9d91df6f5540bb12b5ec8834d98094c6863071",
+          "date": "2026-11-01T18:25:22-08:00",
+          "title": "Fix miscount of bytes consumed when returning Z_NEED_DICT.",
+          "workload": 3,
+          "apis": [
+            "inflate",
+            "inflatePrime",
+            "inflateSetDictionary",
+            "inflateSync",
+            "inflateReset"
+          ],
+          "reason": "inflate dictionary-state accounting",
+          "changes": {
+            "inflate.c": [
+              711
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/066e0b68a6c26d6b737bfad2ba395eb1317ca645/harness.c",
+          "reference": "test/infcover.c cover_wrap need-dictionary; inflate Z_NEED_DICT total_in accounting",
+          "symbolic_domain": "16 completely symbolic stream bytes and 16 symbolic dictionary bytes; length 2..16; split 1..length"
+        },
+        {
+          "sha": "12d7b90980910fcd7713e58cedcca046acb5a55f",
+          "parent": "e7bb9788e0f0e9252de04fc52c3ada4ddede2f7d",
+          "date": "2026-10-27T15:12:24-07:00",
+          "title": "Check deflatePrime pending capacity.",
+          "workload": 2,
+          "apis": [
+            "deflate",
+            "deflatePrime",
+            "deflateSetDictionary",
+            "deflateReset",
+            "deflateResetKeep",
+            "deflateCopy"
+          ],
+          "reason": "deflatePrime pending-buffer handling",
+          "changes": {
+            "deflate.c": [
+              749,
+              753,
+              755,
+              756,
+              757,
+              758,
+              759,
+              760,
+              761,
+              762,
+              763,
+              764
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/12d7b90980910fcd7713e58cedcca046acb5a55f/harness.c",
+          "reference": "test/example.c deflatePrime raw-stream usage; deflate.c pending buffer memLevel=1 capacity check",
+          "symbolic_domain": "16 symbolic bytes; output capacity 0..64; prefill toggle; 1..6 extra deflatePrime calls; prime bits -1..17 and arbitrary value"
+        },
+        {
+          "sha": "e7bb9788e0f0e9252de04fc52c3ada4ddede2f7d",
+          "parent": "40e399f1ee97b923058e4662456d941f51d1c9a4",
+          "date": "2026-10-27T15:11:18-07:00",
+          "title": "Keep primed inflate streams off of the fast path.",
+          "workload": 3,
+          "apis": [
+            "inflate",
+            "inflatePrime",
+            "inflateSetDictionary",
+            "inflateSync",
+            "inflateReset"
+          ],
+          "reason": "inflate after inflatePrime",
+          "changes": {
+            "inflate.c": [
+              923
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/e7bb9788e0f0e9252de04fc52c3ada4ddede2f7d/harness.c",
+          "reference": "test/infcover.c cover_support prime and cover_inflate fixed-block cases; inflate LEN fast-path guard",
+          "symbolic_domain": "24 symbolic compressed bytes; length 1..24; capacity 64..512; prime bits 0..16 and arbitrary value"
+        },
+        {
+          "sha": "40e399f1ee97b923058e4662456d941f51d1c9a4",
+          "parent": "c042415934a0487e87e17f4b634e079d17f7aaf8",
+          "date": "2026-10-27T14:59:41-07:00",
+          "title": "Restore the requested wrap on inflateReset() after inflateSync().",
+          "workload": 3,
+          "apis": [
+            "inflate",
+            "inflatePrime",
+            "inflateSetDictionary",
+            "inflateSync",
+            "inflateReset"
+          ],
+          "reason": "inflateSync and inflateReset",
+          "changes": {
+            "inflate.c": [
+              137,
+              176,
+              1313,
+              1314,
+              1315,
+              1316,
+              1419,
+              1420,
+              1421,
+              1422
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/40e399f1ee97b923058e4662456d941f51d1c9a4/harness.c",
+          "reference": "test/infcover.c cover_wrap inflateSync marker, inflateValidate, and gzip/zlib/raw wrap cases",
+          "symbolic_domain": "8 pre-sync, 6 sync, and 16 post-reset symbolic bytes; wrappers -15/0/31/47; validate, seen_header, use_marker booleans"
+        },
+        {
+          "sha": "c042415934a0487e87e17f4b634e079d17f7aaf8",
+          "parent": "8179479c6274c0041189882b8746a33e2376eaf0",
+          "date": "2026-10-27T14:59:00-07:00",
+          "title": "Restore requested inflate window on reset.",
+          "workload": 3,
+          "apis": [
+            "inflate",
+            "inflatePrime",
+            "inflateSetDictionary",
+            "inflateSync",
+            "inflateReset"
+          ],
+          "reason": "inflateReset window configuration",
+          "changes": {
+            "inflate.c": [
+              130,
+              131,
+              132,
+              133,
+              134,
+              135,
+              136,
+              176
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/zlib/c042415934a0487e87e17f4b634e079d17f7aaf8/harness.c",
+          "reference": "test/infcover.c cover_wrap set-window-from-header and cover_support inflateReset",
+          "symbolic_domain": "12 symbolic payload and 64 symbolic dictionary bytes; symbolic window exponents 0..7; init wbits 0/32/15; set_dict toggle"
+        }
+      ],
+      "excluded": [
+        {
+          "sha": "99623ef7097352da7993ba614161fd6a311e046e",
+          "title": "zlib 1.4",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "757f0527154291bcf6bfbd6396ecde6bedd2db95",
+          "title": "Avoid signed/unsigned warning in minizip zip.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6fd01c555cb32d5bc70d6afae3abb9bed4474e8e",
+          "title": "Guard debug character classification for Huffman symbols.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9a4ecd441aa8446b7d7f8492dcd559e06c191dd5",
+          "title": "Move NO_ADDFILEINEXISTINGZIP to compile minizip zip.c properly.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "70fed9de983647d63bbcba33e4ba14c2700710b6",
+          "title": "Don't return a freed pointer on a zipOpen3() failure.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3fd14dfc932c67b2cf6c469fdafe78be7af757c0",
+          "title": "Fix memory leak in minizip's zipOpen3().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fd54d99ea36166fea3f5cf319c87b0aeb14b28c9",
+          "title": "Avoid path traversals in miniunz selectively by path components.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0da544de3f2a57d6016fcf1ed0adbb54ed7a4509",
+          "title": "Avoid residual path-traversal vulnerabilities in miniunz.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6755f1875e6bdbf6005a020583fe89e72fbc126b",
+          "title": "Add missing link for miniunzip in Makefile.am.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5540b9bde7ffbaae55f1a6a608bee4d486503655",
+          "title": "Remove base address for ARM64 Windows in Makefile.msc.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5115fe785da449ddfe71b4fae8d6d4d8b20647b0",
+          "title": "Avoid use of caddr_t type in minigzip.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "31881fd238a89904582e2d45f54343f0f2dbbb45",
+          "title": "Use only the Zip64 locator that immediately precedes the EOCD.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "efcc5b7d8154fa51d274dd8bf1448aa76ecc2786",
+          "title": "Avoid dependence on NULL where it might not be defined.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f2b0e500fbb8eab8c339b9d5704433d866afc7d2",
+          "title": "Avoid a signed integer undefined behavior in mztools.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4c94e39fc37017055d6fa8b1b3c7f49775c6f592",
+          "title": "Keep unzip ZIP64 decoding inside the extra-field boundaries.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "bd5cbdd142f34181c1dbf8e3f8ca4b1821387a52",
+          "title": "Avoid corrupt zip headers from Zip64 extra field overflows.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3bb329ccd56d7d0473e278455ecd5c931cc1b83a",
+          "title": "Repair cygwin workflow.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "67ebacb61f15fceeb8638546eb54a899edd54341",
+          "title": "Avoid undefined symbols warnings when compiling solo.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ea1bfb6bdc6e7dc05932021efeea84c55c84c0c3",
+          "title": "Skirt a useless warning about vectors in structures on PowerPC.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "085cb0a4be83b9c2eb0c007203e8d18aa86abb60",
+          "title": "Use the PCG generator in minizip zip.c instead of the old rand().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ba245a1861e264e8776b701df813fd41c9c10270",
+          "title": "Clean up use of const in contrib/crc32vx/crc32_vx.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ea2d322a1daa8d0d5ed693293fc43dfd50f7b76e",
+          "title": "Generate and use a .exp file for shared symbols on AIX.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d0fa1618e473ad74bc6c623869af4fc8a0ca8c9b",
+          "title": "Handle malloc(0) returning NULL in infcover.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "62e3e3a39cac9330d4cf822514ce1701b7413346",
+          "title": "CMake: Use quoted names for CMake 4.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1e75b822deb86e13338ec50b0274668098f344a9",
+          "title": "CMake: Clean up parallel testing.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6cd5ccb8d9a746647729461390a0b85d9f3525c9",
+          "title": "Avoid making gzprintf a stub when compiling as C++ code.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ddc6083ad03f3339cfb278ee346aae02053f3d63",
+          "title": "Fix corruption in Zip64 directory entries with file comments.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "37c16aff925819f2af968efd3631c982133f1941",
+          "title": "Fix Android large file support.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1bdfa9041c0527ff68dc6b4b20caba99acc236e2",
+          "title": "CMake: Avoid file collisions during tests done in parallel.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6ddc2d07ba96acf36e84169de1c1314df485a65a",
+          "title": "Fix configure when using zlib.map with some linkers.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ec9d91df6f5540bb12b5ec8834d98094c6863071",
+          "title": "Expand on the application's responsibility in minizip's unzip.h.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3ee7b16e61e1724cbbfa0370ed6d546053295977",
+          "title": "Include errno.h even if NO_STRERROR defined.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c445d9ad87549238df4921db48fe2f9289084c4e",
+          "title": "CMake: Up the cmake version to 3.15.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "723dde60d58c7b832dfceab54363a9f3960dec8f",
+          "title": "CMake: Don't use --fresh before cmake 3.24.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "69a1ffeda6062e638be2dd9792d2bfc8d0fffea2",
+          "title": "Avoid bogus warning on variable not initialized in miniunz.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dfa96642fecfa8d818f96f378aa181cff115eab5",
+          "title": "Remove implied data error guarantee for a too-small window size.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c21cbec343579b0030f32f0203c61bab59f019cd",
+          "title": "CMake: Fix warning about mis-matching arguments.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "524022e9dfe6afb7621823938b2878a9c87ed7b9",
+          "title": "CMake: Fix source directory not existing error.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "442007457fa6f18e338605794475f47fa214636e",
+          "title": "Use the generated zconf.h for the test programs when out of tree.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "815ea430b8be2f8dddca968d5562325d3d899b0c",
+          "title": "Enable 64-bit offsets in Windows, default to long for z_off_t.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "71747d1d39168833e0cae8ed84b8ce77cb049699",
+          "title": "Clarify inflateGetHeader header reuse.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1ab0b2b4662ef99a01037861bf81296ec555182f",
+          "title": "Clarify that undocumented functions are not part of the API.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ea1a724e7f9052a4c51212e228104a1f4fadc611",
+          "title": "Free Turbo C allocation when pointer table is full.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "86fd1ab4c014d7d4df44d57a77f9b7cc7b1b5482",
+          "title": "Reject exclusive gzopen mode without O_EXCL.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2ec717a141cbf9091e1d914c15e30278efed5127",
+          "title": "Fix gzdopen close-on-exec to use the correct flag.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f40786e3fff851990a33ea31d506ef045b0bc129",
+          "title": "Clear gz skip when forced seek reaches EOF.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6be4bcda3da1d28b18a081c884b141a88a7cb84d",
+          "title": "Avoid undefined pointer comparisons in gz_vacate().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e49042706ad71fe8a47ba51bce26d2ac77e06632",
+          "title": "CMake: Drop Apple settings from Windows dll tests.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8372ed6f744081881238414ce5d86da73c4bd352",
+          "title": "CMake: Pass Apple target settings to tests.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f8f31cff235ee0c48ae050b4effe3ee118bfd99c",
+          "title": "CMake: Replace CheckFunctionExists with CheckSymbolExists.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4e2313a68804e685c3fee6e60228454309de017c",
+          "title": "Check for zipOpenNewFileInZip4_64 allocation failure before use.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cae4af4bf62e9c165d9e985045f6ceb5b3ad0bed",
+          "title": "Read extra field headers byte-wise in zipRemoveExtraInfoBlock().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fb1dc0315300f830cc7ca17cddb16d8bcffe7b5c",
+          "title": "Add a check in minizip/zip.c for an allocation failure.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c86c95d7e09444d2e84e365e46040510459c3f75",
+          "title": "Validate extra field block size in zipRemoveExtraInfoBlock.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6201bd6046fc0d5bc6b665ae6a32cb54e857d5b4",
+          "title": "Fix NULL dereference on repeated minizip zipAlreadyThere() calls.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2804ba75738582d9c87b31e61622290cde0ac4e5",
+          "title": "Fix double free in minizip block_central_name().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c3f90a46c95b036707386deec0f9e50ceaa585af",
+          "title": "Adjust some source line lengths.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "750b5a37df107fd4f16fe35546b4e22b81e60b33",
+          "title": "Fix some typos in zlib.h.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e3cd2b12eeb7606441da7489fe773e148a17c244",
+          "title": "Note that deflateBound() cannot precede deflateSetDictionary().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d9be1ee6c55b56cdc4d27b77e7c26f24ee9dfd61",
+          "title": "Reject negative file descriptors in gzdopen().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ce32a19c5fe71cc38031b81b79fc141693a4c718",
+          "title": "Fix gzopen_w() for paths not representable in the locale.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d891c4857feadb6ca9e32df72e72e8244926e1a6",
+          "title": "Fix gzgets() to honor the zlib.h promise to return an empty string.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e9415f70eb6a37c4b6b9685b12e8e6ac91c80f54",
+          "title": "Avoid writing uninitialized data on a gzip zero fill.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "51c7cd2cc6d3a0c6a22ac336f9168c719bc13cb6",
+          "title": "Discard unconsumed zero fill in gz_zero() on a write error.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b2596bde60eee436b86f479461c285c67fcabe3a",
+          "title": "Apply a pending skip in gzdirect() after gz_look().",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6cf6cd6ad06a8e74a8466279ccbf33e4ea6a1dd3",
+          "title": "Remove offset pointer optimization in inftree9.c.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        }
+      ]
+    },
+    "lz4": {
+      "repository": "https://github.com/lz4/lz4",
+      "head": "8ce5c3d9aff0a23d01e4d2d3dc64fba931ac98c7",
+      "cases": [
+        {
+          "sha": "421e5d7a025369a663d33bd9c17938d66995eb4c",
+          "parent": "d5c41a3b712a74326aaee0b3ee6ad458f9c04ceb",
+          "date": "2026-11-11T16:00:56-08:00",
+          "title": "lz4: dictionary matches decoded with a wild copy",
+          "workload": 1,
+          "apis": [
+            "LZ4_compress_fast_continue",
+            "LZ4_resetStream_fast",
+            "LZ4_decompress_safe"
+          ],
+          "reason": "Block decompression dictionary implementation",
+          "changes": {
+            "lib/lz4.c": [
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              2396,
+              2398,
+              2399,
+              2400,
+              2401,
+              2402,
+              2403
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/421e5d7a025369a663d33bd9c17938d66995eb4c/harness.c",
+          "reference": "tests/unit/unittest_lz4.c dictionary decompression; lib/lz4.c LZ4_wildCopy16 extDict fast loop",
+          "symbolic_domain": "96 symbolic dict bytes; 32 symbolic compressed block bytes; dict_size 1..96; src_size 1..32; dst_cap 64..256"
+        },
+        {
+          "sha": "1fe360b6103d53d374e0abbcf6c7b2dff51ae944",
+          "parent": "3de0d13f13e357f122ee83fc5cced4857389c006",
+          "date": "2026-11-10T16:07:03-08:00",
+          "title": "lz4frame: reject a block exceeding the declared content size",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "Frame decoder content-size handling",
+          "changes": {
+            "lib/lz4frame.c": [
+              3117,
+              3302,
+              3303,
+              3304,
+              3305
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/1fe360b6103d53d374e0abbcf6c7b2dff51ae944/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c decompress_blockExceedsContentSize; lib/lz4frame.c LZ4F_decodeBlock/LZ4F_decompress contentSize checks",
+          "symbolic_domain": "24 symbolic block bytes; blk_len 1..24; declared contentSize 0..40; compressed/uncompressed flag; linked/independent mode"
+        },
+        {
+          "sha": "f559c4d917285f5be15a8c5b751c54953793d26b",
+          "parent": "10bfee123ae297868df0a241350ccd52ab108766",
+          "date": "2026-11-07T12:06:32-08:00",
+          "title": "lz4frame: keep nextSrcSizeHint, clarify decompression error doc",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "LZ4F_decompress input-size hint",
+          "changes": {
+            "lib/lz4frame.c": [
+              3186,
+              3214,
+              3232,
+              3237,
+              3256,
+              3264,
+              3281,
+              3296,
+              3313,
+              3353,
+              3364,
+              3376,
+              3391,
+              3408,
+              3424,
+              3455,
+              3483,
+              3488,
+              3492,
+              3499,
+              3509,
+              3517,
+              3525,
+              3541,
+              3542,
+              3575
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/f559c4d917285f5be15a8c5b751c54953793d26b/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c decompress_skipChecksums/decompress_resetAfterError; lib/lz4frame.c LZ4F_decompress nextSrcSizeHint",
+          "symbolic_domain": "16 symbolic block bytes + 20 raw header bytes; standard/skippable/raw frames; checksums, bad block size, alloc failure 0..3, split, dst_cap"
+        },
+        {
+          "sha": "10bfee123ae297868df0a241350ccd52ab108766",
+          "parent": "1fb6b2129f710a9a5b0945b0b620e26ee1c60e64",
+          "date": "2026-11-07T12:05:24-08:00",
+          "title": "lz4frame: report decompression progress on errors",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "LZ4F_decompress progress reporting",
+          "changes": {
+            "lib/lz4frame.c": [
+              3186,
+              3214,
+              3232,
+              3236,
+              3237,
+              3238,
+              3255,
+              3256,
+              3257,
+              3258,
+              3263,
+              3264,
+              3265,
+              3266,
+              3281,
+              3296,
+              3297,
+              3313,
+              3353,
+              3364,
+              3376,
+              3377,
+              3391,
+              3407,
+              3408,
+              3409,
+              3410,
+              3424,
+              3455,
+              3483,
+              3487,
+              3488,
+              3489,
+              3490,
+              3492,
+              3499,
+              3508,
+              3509,
+              3510,
+              3511,
+              3517,
+              3525,
+              3541,
+              3542,
+              3572,
+              3574,
+              3575
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/10bfee123ae297868df0a241350ccd52ab108766/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c decompress_skipChecksums progress reporting on errors; lib/lz4frame.c LZ4F_decompress",
+          "symbolic_domain": "16 symbolic block bytes + 20 raw header bytes; standard/skippable/raw frames; checksums, bad block size, alloc failure 0..3, split, dst_cap"
+        },
+        {
+          "sha": "f14626e3a8f360436f918dcea7ff0cae4a13d8e0",
+          "parent": "ebf8859ddb62cfe1ce2eb1eee4f5bee94a5f21b1",
+          "date": "2026-11-04T16:50:28-08:00",
+          "title": "lz4hc: LZ4_resetStreamHC() initializes a state containing garbage",
+          "workload": 3,
+          "apis": [
+            "LZ4_resetStreamHC",
+            "LZ4_compress_HC_continue"
+          ],
+          "reason": "LZ4_resetStreamHC state initialization",
+          "changes": {
+            "lib/lz4hc.c": [
+              1691,
+              1694
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/f14626e3a8f360436f918dcea7ff0cae4a13d8e0/harness.c",
+          "reference": "tests/unit/unittest_lz4hc.c compress_HC_extendedState; lib/lz4hc.c LZ4_resetStreamHC on garbage state",
+          "symbolic_domain": "symbolic garbage fill byte 0..255; level -1..12; 8 payload patterns; len 0..64; dst_cap 0..128"
+        },
+        {
+          "sha": "9f7a1620bd9a7f77befb321e78e74467da69ee15",
+          "parent": "0abbf9f346b029529a7bec7c9a2e7f5595e2b5e2",
+          "date": "2026-11-02T09:35:15-08:00",
+          "title": "lz4: small blocks compress the same from a used state",
+          "workload": 1,
+          "apis": [
+            "LZ4_compress_fast_continue",
+            "LZ4_resetStream_fast",
+            "LZ4_decompress_safe"
+          ],
+          "reason": "Reused block compression state",
+          "changes": {
+            "lib/lz4.c": [
+              1354,
+              1355,
+              1356,
+              1357
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/9f7a1620bd9a7f77befb321e78e74467da69ee15/harness.c",
+          "reference": "tests/unit/unittest_lz4.c compress_fast_extState_fastReset_usedState; lib/lz4.c usedTable stale-entry handling",
+          "symbolic_domain": "6 block match layouts; accel 1..4; len2 in {64,128,192,256}; fresh vs used state; noDict vs extDict mode"
+        },
+        {
+          "sha": "0504eb4b3387c018c1be41dea482fecf3fe48dc7",
+          "parent": "b4e61ba23cf5a3ac37445ffe50ef47db21216169",
+          "date": "2026-10-30T15:39:59+04:00",
+          "title": "lz4frame: avoid a zero offset on a null pending pointer",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "Frame compression pending-output handling",
+          "changes": {
+            "lib/lz4frame.c": [
+              1327,
+              1328,
+              1329,
+              1330
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/0504eb4b3387c018c1be41dea482fecf3fe48dc7/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c compressFrame_referenceEmptyFrame & partial LZ4F_flush; lib/lz4frame.c LZ4F_copyPending",
+          "symbolic_domain": "6 payload patterns; len in {0,4,16,32,64}; NULL-input toggle; flush_cap 0..32; compressFrame vs streaming flush; blockMode & checksum"
+        },
+        {
+          "sha": "d6db686cdb20db6d77c20907503782720006d298",
+          "parent": "b4e61ba23cf5a3ac37445ffe50ef47db21216169",
+          "date": "2026-10-29T23:31:28-07:00",
+          "title": "lz4frame: raw dictionary copied ahead of buffered input (linked blocks)",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "Frame compression linked-block setup",
+          "changes": {
+            "lib/lz4frame.c": [
+              1002,
+              1003,
+              1032,
+              1033,
+              1034,
+              1035,
+              1036,
+              1037,
+              1038,
+              1039,
+              1040,
+              1041,
+              1042,
+              1043,
+              1044
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/d6db686cdb20db6d77c20907503782720006d298/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c compressBegin_usingDict_linkedBlocks; lib/lz4frame.c raw dict copy into tmpBuff (>64KB & <=64KB)",
+          "symbolic_domain": "use_dict toggle; dict sizes {0,32,1024,65536,65600}; linked/independent; autoFlush 0..1; levels 0/1/3; 4 payload kinds; split {0,16,32,64}"
+        },
+        {
+          "sha": "b67d3f515fba4bbe416476e649610dc292ed02f1",
+          "parent": "42dadb27115ddd12b39ca423ed2e4f97f9300542",
+          "date": "2026-10-29T22:43:08-07:00",
+          "title": "lz4: LZ4_decompress_safe() returns distinct error codes",
+          "workload": 1,
+          "apis": [
+            "LZ4_compress_fast_continue",
+            "LZ4_resetStream_fast",
+            "LZ4_decompress_safe"
+          ],
+          "reason": "LZ4_decompress_safe return paths",
+          "changes": {
+            "lib/lz4.c": [
+              2224,
+              2225,
+              2347,
+              2450,
+              2488,
+              2494,
+              2522,
+              2524,
+              2525,
+              2526,
+              2527,
+              2528
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/b67d3f515fba4bbe416476e649610dc292ed02f1/harness.c",
+          "reference": "tests/unit/unittest_lz4.c decompress_safe_errorCodes; lib/lz4.c distinct -1/-2/-3 decompression error codes",
+          "symbolic_domain": "32 symbolic compressed bytes; src_size 0..32; dst_cap 0..160; partial toggle with target 0..dst_cap"
+        },
+        {
+          "sha": "8e3d27245653f20e9e35f43e50d67f741642ab29",
+          "parent": "e6218a252e393060b4b39174c0172537d69ad87c",
+          "date": "2026-10-29T21:32:48-07:00",
+          "title": "lz4frame: no history save after the last block of a frame",
+          "workload": 2,
+          "apis": [
+            "LZ4F_compressFrame",
+            "LZ4F_decompress"
+          ],
+          "reason": "Frame decompression history",
+          "changes": {
+            "lib/lz4frame.c": [
+              3057,
+              3058,
+              3059,
+              3060,
+              3061,
+              3062,
+              3063,
+              3064,
+              3065,
+              3296,
+              3297,
+              3298,
+              3299,
+              3383,
+              3384,
+              3385,
+              3425,
+              3426,
+              3427,
+              3428
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/lz4/8e3d27245653f20e9e35f43e50d67f741642ab29/harness.c",
+          "reference": "tests/unit/unittest_lz4frame.c decompress_endMarkAfterLastBlock; lib/lz4frame.c LZ4F_endMarkFollows in copyDirect/getCBlock/flushOut",
+          "symbolic_domain": "16 payload + 32 dict + 8 trailing symbolic bytes; linked/independent; block checksum; raw/compressed; small vs 64KB+ dst; endMark vs trailing"
+        }
+      ],
+      "excluded": [
+        {
+          "sha": "25c66829265179fd89a9dc78ec4d2a8b47793826",
+          "title": "cli: decompression and --list report read errors before a frame",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "790802cc4f51a1c65795cd0773d3898b08c18bd7",
+          "title": "tests: frame compression fails on input read errors",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4e51256ad0b365eda09f8247cd573bcbeb60ef3f",
+          "title": "license: state GPL-2.0-or-later consistently",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "399b282935e134b117576c7fc1d1d11864b53418",
+          "title": "tests: 256 failed files exit with 1, not the number of failures",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4657c61e46dc07f42e65ead397ff3ea2dcff8d3c",
+          "title": "legacy: report input read errors",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "48ec72d712061a4710698fb2a7be59bd4697eb80",
+          "title": "cli: avoid successful exit after 256 file failures",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0e62f6b215c23c59dcf16790cafa975b724897b1",
+          "title": "lz4io: format --list sizes with snprintf",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8ef00a136f0931dcc74406e10b642a891a00281e",
+          "title": "lz4cli: copy default compressed filename with memcpy",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "841a62c3d046909b8da5e3245427a75ac5b0c9cd",
+          "title": "cli: threads of legacy compression started on demand",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fb7a4907c5361a3e76f25d024b6fbb94f6f89bd5",
+          "title": "tests: multithreaded legacy compression, thread messages, displayed sizes, -r",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "74350c46148d48ef7eced2521bdf7b640f7e600c",
+          "title": "NEWS: v1.11.1 lists significant changes only",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a97933dd8a8265edb6c1ade11aa894750a150619",
+          "title": "man: lz4.1 for v1.11.1",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7f94f2886463adde4982f77becf3f452a67c52a2",
+          "title": "doc: API manuals regenerated for v1.11.1 (make manuals)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7776f486418c5c283c98c1b82e0090a5c8413cb2",
+          "title": "tests: decompress : no head -c 0 (BSD)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "48e4b5cf983de0d1ab1058603ef3163a451afdd3",
+          "title": "tests: decompression of each format, into files or stdout",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d9dec394266da5ad343a1f5968f7cdaa859ed13c",
+          "title": "cli: skippable frames read from a pipe are skipped on Windows",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2c6148b2b32a58efdbcff4055b4c484e714b1710",
+          "title": "cli: decoding of a file doesn't depend on the end of the previous one",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e8ce0a5ff57f24ad065b2ee2d44428c99622ff53",
+          "title": "tests: --force with an extra operand, and --no-force",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dafe70f2dd540cb372b3b54bff5bd48947ebf6f9",
+          "title": "lz4cli: make --force and --no-force behave like -f",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0afc236628a1b82f72e463627d589fa0ef6eaf9f",
+          "title": "tests: --list from stdin : not on Windows (stdin is never a regular file)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b9d31f6cb99becb7f7ef396041b5ad56988ab385",
+          "title": "tests: remove test-lz4-list.py, superseded by test-lz4-list.sh",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "69c19ba7f69def5a82983087f135be64c87a22c3",
+          "title": "cli: --list fails cleanly on unreadable files",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "95821bbd1affbb2f9c31488c811b544f92211410",
+          "title": "tests: --list reports the frames, types, blocks and sizes of each file",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a202aa3e8841f6e958b1aa1f93cda6a8ebd7bf99",
+          "title": "cli: --list accepts empty legacy frames",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "bc65ee0811b6631586ac6f04c858ed6e1fae1ed7",
+          "title": "cli: --list reads standard input again",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9aeb29dc248fb5e74b1ce9c8bc99836742d1ddc5",
+          "title": "build: BUILD_SHARED=no builds the static library alone again",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "716849e6a79e8cf370c0e0638d3afc2675d6591f",
+          "title": "cli: legacy compression : no more threads than blocks of the file",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "73d7e577367c91f917b04c13d90fdbdea09c3f64",
+          "title": "tests: options : silence checks ignore tolerated sanitizer reports",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2b37ba0214a02e9f79544cd0b85ce84b6f18dda3",
+          "title": "tests: command line options have their documented effect",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e5df953b122f3ef3b70a0ad31cb99b295479246a",
+          "title": "fix build with BUILD_STATIC=no",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c957d31ac9d9df6b386986be565a5b55bbfe2170",
+          "title": "test: isolate list fixtures in a temporary directory",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1fead2e17c360487f5da8d315e71e7a4a47db32b",
+          "title": "tests: the decoder rejects a block larger than the frame's maximum block size",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c7a6493786a044f96edd43b0d61d2f54d7f7e725",
+          "title": "fix: use O_EXCL for output creation when overwrite is not authorized",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0766c6f644bdf7b7e8330e755790d3fb4f06954c",
+          "title": "tests: cover --stdout and --to-stdout in the testmode script",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3d2ddd3f434c308a890354b7ab458439fee0459c",
+          "title": "lz4cli: make --stdout and --to-stdout behave like -c",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "146ab95f001aacf855d5a9599478efdcdaba3714",
+          "title": "lz4frame: the unprefixed types are deprecated too",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "bd6f0aba25baa7bd26a4b5de133331a3c1be52f7",
+          "title": "lz4frame: restore the unprefixed enums (LZ4F_ENABLE_OBSOLETE_ENUMS)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b37f57edc9d8595e39033f0d25c208f229f3af80",
+          "title": "lz4file: name the skippable header size",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3fb17be28f969b60e2c3ce80121a5e6d3c6d8338",
+          "title": "lz4hc: compile with LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "af4a45aba4e86712356042c91080e3b4d94541d8",
+          "title": "lz4io: --list: skippable frames of 4 GB or more",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6a7f008249d0b6b84cb521055961aebafc1724d3",
+          "title": "meson: install lz4file.h in shared builds with -Dunstable=true",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7da0a5439249fc1a553f86a9a2a3a5eab4d0de6f",
+          "title": "lz4file.h: include lz4frame.h, not the deprecated lz4frame_static.h",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c60cb98e43d7ce507a09d33da5f5e5b8aae9f136",
+          "title": "lz4file: accept complete short skippable frames",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "11ba28a539d66bf67b291c4dd12807b897d45640",
+          "title": "meson: specify the language for static feature arguments",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "35ca45453e2ef11c1669146c09be73714bc10277",
+          "title": "build: windres of the compiler's toolchain",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "11e01785a7b53d4f40e1bb28b5883bb17ad9de4d",
+          "title": "build: no --force-exe-suffix, which lld rejects",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e55e1d4cb81e6831edd09afe7ea00b8e52f7de02",
+          "title": "lz4: hint at -h when refusing to read from the console",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a7b8792cf081dd1f951666cbd2a4e4301d679478",
+          "title": "lz4: requested help goes to stdout",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2bbf6a8261eab168e5ce956e2c4b83504a92699c",
+          "title": "NEWS: ppc64 line in the style of previous versions",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e5ac1a833312bb9db68c5ca41c7aaa18efaf3cec",
+          "title": "tests: modification time kept with sub-second precision",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "65af68b51dfe5a39c84f2746b4d6648b2d040cdf",
+          "title": "version: v1.11.1",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "47e4023fb8a796956ade881470630a540cdbbf03",
+          "title": "lz4io: --list: an empty uncompressed block is not an EndMark",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9e51b26b4ef3c84cf42d4445bfa70ebada27b45d",
+          "title": "lz4io: --list: block sizes bounded as by the decoder",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "64304023c1589b5b294d0636b9e59e8b514ca0ec",
+          "title": "lz4: enable LZ4_FAST_DEC_LOOP on ppc64",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0595b0dddb5ac5f4f72a96bf3313bfebf5a74557",
+          "title": "lz4, lz4hc: deprecation messages state the exact replacement",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9688e0dd012698b81022c6e99a3c300c7eecca52",
+          "title": "fix: preserve sub-second mtime when copying file attributes",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "de5b2e7dbc81584bc95fef2fdfa54f27ef82ab18",
+          "title": "ci: CircleCI config version 2.1",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "80e8b90508e5c62070a09991702ed8151d80ffd1",
+          "title": "update published benchmark figures",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f131aebedab944c17d5767d3231eaf45a2a647d0",
+          "title": "ci: meson job installs meson from the distribution",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a6d9cbc1c011b633b01fe1cc28e2b8af15caedfc",
+          "title": "cli: one function ends the processing of every file",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9ee78e8ebeb9bcf90ded98d29e926303c4737a65",
+          "title": "tests: --rm removes the source only once its output is complete",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c0b249fe08b347e7f62c41613e01800376de0bba",
+          "title": "cli: --rm removes a decoded source once its output is closed",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "565d525016b9d4b42a6fc2a982818b593b4c60db",
+          "title": "tests: versionsTest also tests v1.10.0",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "29e294542ae82db8b47f7c10253384acf4e9893d",
+          "title": "man: lz4.1 for v1.11.0",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e3c49d760b04d08b35b900022dd3ca650ff82b1f",
+          "title": "fix: keep the source when the output cannot be written",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8c2c2da9e914c1fb2ac6cdcb728da7ef367a817a",
+          "title": "build: -m32, -DNDEBUG and -std=c90 stay with CFLAGS or CPPFLAGS on the command line",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8db64d89f0ce3d01e58064ee55b1434db3ebf991",
+          "title": "doc: API manuals regenerated for v1.11.0 (make manuals)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f7e99d03d92412fbf7b4bfd29a79d719d9279076",
+          "title": "build: flags the build needs stay with CFLAGS, CPPFLAGS or LDFLAGS on the command line",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d2f98fd61f6bba789df9ba170becec00f19bba80",
+          "title": "lz4frame: the calling thread compresses a flushed job only when no other job runs",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4d90ee5dad308a2ce15f274e3db891c56d6bf4bc",
+          "title": "lz4frame: at flush points, the calling thread compresses the last job",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "21462b12d3d86c956d4b773498a23936cbe84cf1",
+          "title": "build: multiconf.make 2.0.0",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "344c3d4698f174fba8b0787336d477e2e7b7dc4a",
+          "title": "AGENTS.md: NEWS lists significant user-visible changes, not every change",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a846a8fffbc07e8e0675f290402d74f7b7963a85",
+          "title": "NEWS: v1.11.0 lists significant changes only",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "953317a19ecc33b94c32d56a78d9ebb999f3af83",
+          "title": "NEWS: cmake no longer builds the lz4 program by default in a subproject",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d0c5e69197cbde1d20d13a742d8c0b595008c024",
+          "title": "cmake: the LZ4_BUILD_CLI default follows LZ4_BUNDLED_MODE",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "bdf2e75423d445a77dddbd4d721a05c839434d8a",
+          "title": "cli: long commands with an argument are no longer matched by their prefix",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "711cb1bb4d774b500c8a027f1d83a9b62a8b08d8",
+          "title": "lib: liblz4.so exports only its API again",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2e6e2124703c7f23e76a07a33f2fca492d109550",
+          "title": "tests: ABI test checks that liblz4.so exports the symbols of the latest release",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5ccdc60a2b06202e6283ce7c509d38cfff72d70e",
+          "title": "tests: lz4frame tests compare frames from a used context again",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cc1b745fc8db894ee686624798d123f1e5cb1ba7",
+          "title": "cmake: disable LZ4_BUILD_CLI by default if lz4 is a subproject",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "43185f6b9ecd7fdcd15fc63c077be0592726b6c1",
+          "title": "build(deps): bump actions/setup-python from 7.0.0 to 7.1.0",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7ffb1850b85a978cdb4d07e8066c2426e87d0d28",
+          "title": "build(deps): bump actions/upload-artifact from 7.0.1 to 7.0.2",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "186a63b90f4f183bb328da92b8802e8d6bc6fb53",
+          "title": "build(deps): bump github/codeql-action/upload-sarif",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f811fb6e6b2bf0efd30789e75b9cd236a9d6e259",
+          "title": "lz4frame: remove the unprefixed enums (LZ4F_ENABLE_OBSOLETE_ENUMS)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8329829b6b2c75961abaf4aec402fe840cbadd5f",
+          "title": "lz4, lz4hc: remove functions deprecated since v1.7.x and v1.8.0 from the headers",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a29c916b9cbe4c851407ef2a561b5b39dafd56b0",
+          "title": "version: v1.11.0",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d442213395a2b10d49095205a731628e9573cfc4",
+          "title": "tests: CI runs unit tests with LZ4_MEMORY_USAGE MIN and MAX, and LZ4_DISTANCE_MAX=8000",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b22ff96a35c49c50b604828b8a0912631578c3c9",
+          "title": "tests: lz4frame unit tests pass for any seed with LZ4_MEMORY_USAGE 10 to 20",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "da9a41a425ab25016a1ea177d6dbc40e76e463ef",
+          "title": "lz4frame: LZ4F_uncompressedUpdate() deprecation warning also with MSVC",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "578b33d180bbab9bd8c91fd82cf666abf827c961",
+          "title": "lz4, lz4hc: LZ4_resetStream() and LZ4_resetStreamHC() are deprecated",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fc732c52f69ed9d732d189eddd21ac8a3306064d",
+          "title": "NEWS: no entry for this fix",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a22ac7b134d2173091547b246558d184c5db6dd5",
+          "title": "tests: unit tests pass with any LZ4_MEMORY_USAGE, and LZ4_DISTANCE_MAX >= 2048",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "64f6be18b2eef7f0f6c827512d408bbb16e3169a",
+          "title": "tests: no timing test in unit tests",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c618320d41a2adce687c5bbd78211a2b321041f6",
+          "title": "lz4file: no cache of frame parameters, no handle reset after release",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "85b146263a05115d643435f534e4272998b83a39",
+          "title": "tests: lz4file API contracts and resume points of LZ4F_seek(), found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "706c4f52564c6e3f218e5b1759353b79ccf477e3",
+          "title": "lz4frame: uncompressed input as an option of LZ4F_compressUpdate()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "857a9c316f8a3ecb83929944202b357ac1dd85ea",
+          "title": "tests: lz4hc API contracts, dictionaries, and long streams, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0c961aa96d5e15385f518d9050cec73293758995",
+          "title": "lz4hc: LZ4_compressHC2_continue() no longer crashes after LZ4_slideInputBufferHC()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "147c2b60f932fd67a1dfc124b507fbb3f2f1f543",
+          "title": "ossfuzz: file_fuzzer reaches the resume points of LZ4F_seek()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a7f4c73a54224c4449dce3ba582d58db1c63d307",
+          "title": "lz4file: LZ4F_read() no longer reuses its decoder after an error",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e0b5f7754b3ce885880370334912d5c8077177c6",
+          "title": "tests: linkedJobs_history compares to single-threaded compression",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2f403725cfff38f126654cdfa22b5e3da5047641",
+          "title": "tests: content-dependent checks on fixed content",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f69110d1ad104bf1aa11ec85565d7b79453f7a02",
+          "title": "lz4file: custom allocators, with LZ4F_readOpen_advanced() and LZ4F_writeOpen_advanced()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e413a25f639c9feae43430d1cfe675608b877ab4",
+          "title": "tests: compressUpdate_autoFlushReusedBuffer on fixed content",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8b53470971b0bc6b9d4602dc741af0258ef679fa",
+          "title": "tests: compressUpdate_autoFlushReusedBuffer robust to random seeds",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "462ae231eff9d96fcf421a7e779c698af1c15960",
+          "title": "tests: compress_fast_continue_beyond2GB robust to random seeds",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fa37a56c1ef2c6b380bf578639d31cc56769d6f4",
+          "title": "tests: lz4 API contracts, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "726ee37b940d4cde1315e02b69ddf42e288faa5e",
+          "title": "tests: lz4 streaming and dictionaries, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "78d771571032481a8bbe0003767c6cdd339420e5",
+          "title": "unittest: compressBegin_usingDict no longer depends on the random seed",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a4dcfe6203bd2113667ae3196a723a8587750d2c",
+          "title": "cli: refuse an output which is the input itself",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b72babf06d1d8b536122d453fa40991144212d28",
+          "title": "review: declarations at block start, runFileOp() takes a plain buffer, file_fuzzer_clean target",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dbfb6d912590a1e5b13977513fb45450dcb814fe",
+          "title": "lz4hc : extended states include the temporary buffer of levels >= 10",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1174b13fd257ca73ed0c6714307d6b5d3a8bc701",
+          "title": "tests: decoder history, hints and allocation failures, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a8e3f6ed8aedac271cdc667bb5ea25e31b55d273",
+          "title": "tests: counting allocator shared by lz4frame suites",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2d3d6d457344a7be5cf9a1dee2174ce90beaa41a",
+          "title": "lz4frame, lz4file : LZ4_USER_MEMORY_FUNCTIONS applies to them too",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "98d4d81249b47d29713cb7e1cc7a3bbdc2bfe072",
+          "title": "tests: compression choices and streaming state, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5d7ff957b47b04b0527207df13602a00fb150079",
+          "title": "lz4frame: LZ4F_cctx_size() includes the thread pool",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f796fe468142a5a19e5b3704919198dc269ae64e",
+          "title": "appveyor: build x86 with the MinGW-w64 toolchain of MSYS2",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "df6d67f2c2154e03b468b15029049120eb66769a",
+          "title": "tests: frame format and header validation, found by mutation testing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c0d228095c35731874bf8ec7bd582a418cd0d761",
+          "title": "ossfuzz: add a fuzz target for the file API (lz4file.c)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "81d2515a7777d0315195a65fc7f568e090aaf3bc",
+          "title": "lz4frame: a frame cut into jobs always has a pool",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "462147e0f0b507e8c03e709f75ceb95efab1383e",
+          "title": "lz4io: srcFileName is unused on non-POSIX systems",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "39f3ad4ad286c1309e42ff5202fcb0d8127cbc9b",
+          "title": "lz4hc: attached dictionaries are copied from 2 KB at level 11, 1 KB at level 12",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "eccb00bd58b35a8d51876739a9f0330675eeca10",
+          "title": "unittest: failures are written to stderr, with the test name",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c2ca6e3b20c2101b5537ada17add5c63fb109cd0",
+          "title": "lz4frame: simpler job ring, LZ4F_st_update()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7be869dfe87a74914a0e287330538ca62459a489",
+          "title": "cli: keep new output files private until permissions are copied",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ed0609fb22471f885318648051b6c4b7828fcf24",
+          "title": "tests: multi-threaded tests use Windows threads on MinGW, without -pthread",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "64923796ce39e1d42fdffac90816b3fca1f9ed2d",
+          "title": "tests: frametest : remove variable no_prompt, set but never read",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6c4560ee598baf8e65dc31e89b0e32a3669f1b1d",
+          "title": "bench: -d decodes all frames of a file",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3daf4c61d5899933d4b518b1a7b6116076889a19",
+          "title": "lz4.c: extDict compression continues in prefix mode beyond reach of the dictionary",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a7276261f2981470459a7b85a2146dac674601b4",
+          "title": "lz4frame: one place to start a stream, one place to invalidate a frame",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "450a6fba03835ed97cc049e530decb7e8f3bf21f",
+          "title": "tests: checkFrame : remove the --no-prompt and -p options, which had no effect",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4b5bfe855490283021816e88898fe948a5b12b37",
+          "title": "ci: test with recent MinGW-w64 toolchains (MSYS2)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0dddd6bbff762f28913517f4ac9783a0a0cca767",
+          "title": "Windows package : lz4.exe, README, NEWS and licenses",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "62659684a5bdb711d6e126056cc88136fff3754d",
+          "title": "lz4.c: extDict compression selects its match pointer without branch",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "54b8db63d1d294e8d262b105bef95878e442476b",
+          "title": "build: MinGW : lz4 is no longer linked with -pthread",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d9600bf9cec8b2a7f5df29ed906af8c6e242c982",
+          "title": "build: VS2022 projects keep branches within 32-byte boundaries (JCC erratum)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "959541fea7b1dcfc9f6495cb7f71e146d2406b4b",
+          "title": "ci: meson debug job with -Doptimization=1",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f58e7518b2ef3f18b005e5e608c1d2523555481f",
+          "title": "move the Windows package files out of lib/",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0276cd6de8fe8f8889672a770ebcbb7008b82872",
+          "title": "cli: legacy format uses HC from level 2",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4295a11fe2c6a125467d904f7398aa100b6eabc9",
+          "title": "meson: unittest timeout raised to 360 s",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "86829ed7de51ffaa7284c836a73faf17bf6890ed",
+          "title": "cli: -r doesn't follow symbolic links to directories",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cceeb0769c7791fcdeea2cfc35f78054eb65140a",
+          "title": "tests: move frameMT contract checks to unittest_lz4frameMT",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fb17d68b76b12e99406cc36c63c798ba499a02d6",
+          "title": "lz4frame: raw dictionary digested for the frame's HC level",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "17b8bfe259d8a317031a37b0cb405ce59bab401c",
+          "title": "build: x86 builds keep branches within 32-byte boundaries (JCC erratum)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d60bbaec0cbe77f08fa67075ac5227a2a480014f",
+          "title": "doc: the matchlength bits of the last token are unused",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e1952138109f13c753ffbe45d7c688b6bed342a1",
+          "title": "tests: unittest-mt, first unit tests of multi-threaded compression",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9d5175225b054ae3116a4e6dcb34218550aaa9ad",
+          "title": "lz4frame: raw dictionary used by each independent block",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a6a09ffe0811bf9eca3426f66f49bd4aa5148d16",
+          "title": "fix portability warnings reported in #1465",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a4c0a2c68ed685b50aa90338cb97d6007f0c4e44",
+          "title": "tests: remove roundTripTest",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b127dc5d7586368abf2b6929cb843ddf05a508c4",
+          "title": "tests: unit tests without MSVC warnings",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e1adb0c52b1e40b7bcc3de887d52e937bc608224",
+          "title": "ci: build the tests with MSVC, and run unittest",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4e6e64ad8d4546af7749f498e4782d90c857c711",
+          "title": "lz4io: report decompression speed on success, not on failure",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "700fcb3c31cdfc0bd6fac37b35a62a94a914a037",
+          "title": "unittest: -r hashes the time, so that successive runs get unrelated seeds",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5ba69373544a0b21cd7059d78fdd19f2e15026e8",
+          "title": "tests: move the last unit tests of fuzzer.c to unittest",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0bf9b7ce4397b57472e09c941efa615db7ec216d",
+          "title": "unittest: -r selects a random seed, used by make test-unittest",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1977272d01fc78179f363ada7c4f4b08d12be641",
+          "title": "lz4frame: copied jobs are submitted before hashing their last piece",
+          "reason": "No eligible workload mapping in the reviewed set"
+        }
+      ]
+    },
+    "libgit2": {
+      "repository": "https://github.com/libgit2/libgit2",
+      "head": "42a89d7cc9374a19e72fa57011e5fe3a99c7b3bf",
+      "cases": [
+        {
+          "sha": "a64f4f5fe02d7f897fddbf6deed64a3fd6cae3e6",
+          "parent": "0551dfd4ad989b6a3d5683c0d4cf326c6efef929",
+          "date": "2026-09-17T15:31:55-07:00",
+          "title": "Fix cached memory retrieval in settings.c",
+          "workload": 5,
+          "apis": [
+            "git_libgit2_opts",
+            "GIT_OPT_GET_CACHED_MEMORY"
+          ],
+          "reason": "Read cached-memory settings",
+          "changes": {
+            "src/libgit2/settings.c": [
+              181
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/a64f4f5fe02d7f897fddbf6deed64a3fd6cae3e6/harness.c",
+          "reference": "tests/libgit2/core/opts.c; src/libgit2/settings.c GIT_OPT_GET_CACHED_MEMORY atomic retrieval",
+          "symbolic_domain": "symbolic cache enable flag, object type, cache max_storage 0..65536, and object limit 0..4096"
+        },
+        {
+          "sha": "c8cceada9f2091c302085226f6da582f9558c743",
+          "parent": "1695594a432a6de8d167772dc81c54be450d86df",
+          "date": "2026-08-29T01:55:00+08:00",
+          "title": "Revert \"fix: misaligned-uint32_t load in sha1_compression_states\"",
+          "workload": 3,
+          "apis": [
+            "git_odb_hash",
+            "git_oid_is_zero"
+          ],
+          "reason": "SHA-1 update implementation called by object hashing",
+          "changes": {
+            "src/util/hash/sha1dc/sha1.c": [
+              1841,
+              1842,
+              1843,
+              1844,
+              1847
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/c8cceada9f2091c302085226f6da582f9558c743/harness.c",
+          "reference": "tests/util/sha1.c; src/util/hash/sha1dc/sha1.c SHA1DCUpdate 64-byte block loop with unaligned buffers",
+          "symbolic_domain": "alignment offset 0..7; length buckets 0..63, 64..119, 120..192 (reaching while(len>=64) after git header); 4 object types; 8 payload patterns"
+        },
+        {
+          "sha": "1e9bbdc068642beb7cecd780d4c58e9571a0d787",
+          "parent": "95ff8c2baceb270469657663ded9934d5faf5627",
+          "date": "2026-08-12T16:16:06+08:00",
+          "title": "fix signed-int-overflow inconfig_parse_int64",
+          "workload": 1,
+          "apis": [
+            "git_config_parse_int64",
+            "git_config_parse_bool"
+          ],
+          "reason": "Parse integral Git configuration values",
+          "changes": {
+            "src/libgit2/config.c": [
+              1434,
+              1435,
+              1440,
+              1441,
+              1446,
+              1447
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/1e9bbdc068642beb7cecd780d4c58e9571a0d787/harness.c",
+          "reference": "tests/libgit2/config/read.c test_config_read__number_suffix_overflow; src/libgit2/config.c git_config_parse_int64",
+          "symbolic_domain": "raw 23-byte symbolic string mode + structured symbolic signed 1..16-digit string with k/K/m/M/g/G suffixes"
+        },
+        {
+          "sha": "b6f21a2b400c7d9affebb821b082511d7804e023",
+          "parent": "7d2e38063847b5eb05273eb74345017bd5dc539b",
+          "date": "2026-08-12T12:27:56+08:00",
+          "title": "diff: fix indentation and trailing newline",
+          "workload": 2,
+          "apis": [
+            "git_patch_from_buffers",
+            "git_patch_to_buf",
+            "git_diff_from_buffer",
+            "git_diff_foreach"
+          ],
+          "reason": "Print a patch created from two buffers",
+          "changes": {
+            "src/libgit2/diff_print.c": [
+              878,
+              879
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/b6f21a2b400c7d9affebb821b082511d7804e023/harness.c",
+          "reference": "tests/libgit2/diff/patch.c; src/libgit2/diff_print.c git_patch_print callback invocation and error return",
+          "symbolic_domain": "12-byte symbolic old/new buffers and lengths 0..12; symbolic callback return -1..1 at call index 0..3"
+        },
+        {
+          "sha": "07ef7ce6737ceec95888493d39315d5318f51a17",
+          "parent": "82249d1488f573f3bac3e6360e56eed6544b0ea2",
+          "date": "2026-08-11T20:47:49+08:00",
+          "title": "diff: report real progress in git_diff_file_cb",
+          "workload": 2,
+          "apis": [
+            "git_patch_from_buffers",
+            "git_patch_to_buf",
+            "git_diff_from_buffer",
+            "git_diff_foreach"
+          ],
+          "reason": "Report progress when walking parsed deltas",
+          "changes": {
+            "src/libgit2/diff.c": [
+              141,
+              150,
+              151,
+              153
+            ],
+            "src/libgit2/diff_print.c": [
+              878,
+              879
+            ],
+            "src/libgit2/patch.c": [
+              19,
+              26
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/07ef7ce6737ceec95888493d39315d5318f51a17/harness.c",
+          "reference": "tests/libgit2/diff/diffiter.c iterate_files_progress; src/libgit2/diff.c, diff_print.c, patch.c progress & callbacks",
+          "symbolic_domain": "symbolic buffers for 1- or 2-file diffs; pass_file_cb toggle; symbolic callback return -1..1 at index 0..2"
+        },
+        {
+          "sha": "4c5a4c3cbdc87791b29b57f09c2c8f29d17ffe01",
+          "parent": "ddf3b5c85d86a389330b1d1dd90f08f60ae05fe4",
+          "date": "2026-07-31T07:12:25-04:00",
+          "title": "patch: accept empty-file diffs with no hunk",
+          "workload": 2,
+          "apis": [
+            "git_patch_from_buffers",
+            "git_patch_to_buf",
+            "git_diff_from_buffer",
+            "git_diff_foreach"
+          ],
+          "reason": "Parse in-memory patch headers",
+          "changes": {
+            "src/libgit2/patch_parse.c": [
+              431,
+              490
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/4c5a4c3cbdc87791b29b57f09c2c8f29d17ffe01/harness.c",
+          "reference": "tests/libgit2/patch/parse.c issue_6778_added_empty_file/_multiple; src/libgit2/patch_parse.c STATE_INDEX transitions",
+          "symbolic_domain": "raw 95-byte symbolic patch mode + structured symbolic git header combinations with 16-byte symbolic tail"
+        },
+        {
+          "sha": "dec22ac01ad9620c96b7b9ac3ef636ea46d43bed",
+          "parent": "467c2d95ed663df722f83a5960edf568514b128c",
+          "date": "2026-07-18T14:02:15+01:00",
+          "title": "settings: introduce GIT_OPT_SET_PACK_MAX_OBJECT_SIZE",
+          "workload": 6,
+          "apis": [
+            "git_libgit2_opts",
+            "GIT_OPT_SET_PACK_MAX_OBJECT_SIZE"
+          ],
+          "reason": "Set and read pack-size options",
+          "changes": {
+            "src/libgit2/delta.c": [
+              16,
+              17,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575
+            ],
+            "src/libgit2/indexer.c": [
+              29,
+              30,
+              31
+            ],
+            "src/libgit2/settings.c": [
+              47,
+              364,
+              365,
+              366,
+              367,
+              368,
+              369,
+              370,
+              371
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/dec22ac01ad9620c96b7b9ac3ef636ea46d43bed/harness.c",
+          "reference": "tests/libgit2/pack/limits.c & tests/libgit2/delta/apply.c; src/libgit2/settings.c & delta.c max object size limit",
+          "symbolic_domain": "16-byte symbolic base and delta buffers with lengths 0..16; symbolic GIT_OPT_SET_PACK_MAX_OBJECT_SIZE 0..64",
+          "internal_headers": true
+        },
+        {
+          "sha": "8357107057aca1aedaf88622fc5796fa2d890433",
+          "parent": "d9154e18858320e7e1456e2cd6fe83eecfff55f4",
+          "date": "2026-06-25T23:17:17+01:00",
+          "title": "add nonexistent options_init functions",
+          "workload": 7,
+          "apis": [
+            "git_commit_create_options_init"
+          ],
+          "reason": "Initialize commit creation options",
+          "changes": {
+            "src/libgit2/attr.c": [
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54
+            ],
+            "src/libgit2/commit.c": [
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63,
+              64,
+              65,
+              66,
+              67,
+              68
+            ],
+            "src/libgit2/commit_graph.c": [
+              368,
+              369,
+              370,
+              371,
+              372,
+              373,
+              374,
+              375,
+              376,
+              377,
+              378,
+              379
+            ],
+            "src/libgit2/config_mem.c": [
+              288,
+              289,
+              290,
+              291,
+              292,
+              293,
+              294,
+              295,
+              296,
+              297,
+              298,
+              299
+            ],
+            "src/libgit2/email.c": [
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39
+            ],
+            "src/libgit2/filter.c": [
+              496,
+              497,
+              498,
+              499,
+              500,
+              501,
+              502,
+              503,
+              504,
+              505,
+              506
+            ],
+            "src/libgit2/index.c": [
+              389,
+              390,
+              391,
+              392,
+              393,
+              394,
+              395,
+              396,
+              397
+            ],
+            "src/libgit2/midx.c": [
+              510,
+              511,
+              512,
+              513,
+              514,
+              515,
+              516,
+              517,
+              518,
+              519,
+              520,
+              521
+            ],
+            "src/libgit2/odb.c": [
+              287,
+              288,
+              289,
+              290,
+              291,
+              292,
+              293,
+              294,
+              295
+            ],
+            "src/libgit2/odb_loose.c": [
+              1154,
+              1155,
+              1156,
+              1157,
+              1158,
+              1159,
+              1160,
+              1161,
+              1162,
+              1163,
+              1164,
+              1165,
+              1166
+            ],
+            "src/libgit2/odb_pack.c": [
+              880,
+              881,
+              882,
+              883,
+              884,
+              885,
+              886,
+              887,
+              888,
+              889,
+              890,
+              891,
+              892
+            ],
+            "src/libgit2/repository.c": [
+              333,
+              334,
+              335,
+              336,
+              337,
+              338,
+              339,
+              340,
+              341,
+              342,
+              343,
+              344
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/8357107057aca1aedaf88622fc5796fa2d890433/harness.c",
+          "reference": "tests/libgit2/core/structinit.c; all 13 newly added *_options_init functions across 12 source files",
+          "symbolic_domain": "symbolic selector 0..12 over all 13 new *_options_init APIs with unconstrained unsigned int version"
+        },
+        {
+          "sha": "2fd627d2d3db4bd3f453de1156051d9aef4b2c09",
+          "parent": "2fe5b9eee68475b77bac6c60483c110fce643b85",
+          "date": "2026-05-11T09:50:33+01:00",
+          "title": "runtime: avoid uninitialized variable",
+          "workload": 8,
+          "apis": [
+            "git_libgit2_init",
+            "git_libgit2_shutdown"
+          ],
+          "reason": "Initialize the library runtime",
+          "changes": {
+            "src/util/runtime.c": [
+              19
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/2fd627d2d3db4bd3f453de1156051d9aef4b2c09/harness.c",
+          "reference": "tests/libgit2/threads/basic.c; src/util/runtime.c init_common with 0..2 subsystems and failing/passing callbacks",
+          "symbolic_domain": "symbolic subsystem count 0..2, callback failure bitmask 0..3, and repeated init toggle",
+          "internal_headers": true
+        },
+        {
+          "sha": "034fb30783d3e4290e7e94e04d2585b3aad3fa95",
+          "parent": "6a4f3ea48e9060f14a8269f1bb8b0f2478695fa6",
+          "date": "2026-05-10T21:07:23+01:00",
+          "title": "runtime: initialize the variable",
+          "workload": 8,
+          "apis": [
+            "git_libgit2_init",
+            "git_libgit2_shutdown"
+          ],
+          "reason": "Initialize the library runtime",
+          "changes": {
+            "src/util/runtime.c": [
+              113
+            ]
+          },
+          "role": "primary",
+          "harness": "commit-harnesses/libgit2/034fb30783d3e4290e7e94e04d2585b3aad3fa95/harness.c",
+          "reference": "tests/libgit2/threads/basic.c; src/util/runtime.c git_runtime_init refcount transitions and error handling",
+          "symbolic_domain": "symbolic subsystem count 0..2, first-subsystem failure flag 0..1, and 1..3 init/shutdown cycles",
+          "internal_headers": true
+        }
+      ],
+      "excluded": [
+        {
+          "sha": "dca35e94a61b79e77e381ea59b0d9142163e87a5",
+          "title": "fix: correct operator precedence in error handling checks",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "38c1f91797f6c738401fb7f281fe74f3820112ee",
+          "title": "v2.0-rc.1: update version numbers",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b15536277a7f0e414721a8c931e207e1c2567f69",
+          "title": "tests: don't require nsec files to exist",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "020b5fccb5c11bfa9c9fc3ef67abd366a6b2eb42",
+          "title": "pool: fix the build with DEBUG_POOL",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "87508753c54002befcab0f79d4d0b415d90538c8",
+          "title": "tests: pass size_t to options that read a size_t",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5863505357e87f60e35eee9743a08345448e2183",
+          "title": "cli: revert new cmake based tests",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d6887e233804c24ef5db1d651bba3bb63b7a61fe",
+          "title": "transport: simplify ref freeing scenario",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2ba5a96bee82473fd5a24c60635d201082023737",
+          "title": "delta: fail on truncated packfile instead of looping forever",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "33fcd212a3a6e2d5ea93cc8fed888d5cc878c776",
+          "title": "clone: reject unknown URL schemes",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1ed9158f9543539d19a54705eb235168894483fa",
+          "title": "transports: free ref packet on capability parse error",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "60a044f7c18d967e5ad1fec2b7c5c8d3749120b1",
+          "title": "Update Guile-Git URL.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0516f8c42363c307846bcc0988ccfc7a39871ed0",
+          "title": "http: Move call to \u2018git_http_client_free\u2019 from \u2018http_free\u2019 to \u2018http_close\u2019.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d9b0ba92e01f950be60aeee1e4f1ef8684d63942",
+          "title": "refdb/reftable: update calls to `reftable_stack_add()`",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "25687a3bbfb14bfb5e4ca99a520f9a4b817b0991",
+          "title": "deps/reftable: update to b8242b093d",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7c7cde33f4755a57ff18cff2c173a45819fe9df1",
+          "title": "cli: default hash-object validation to the default OID type",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c6e5ec9f63d6f6a39d9ee28d4d213f3c4301d539",
+          "title": "checkout: honor core.symlinks in the dirtiness check (#7363)",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3d07965dcf892cb921d143441e3f4efd14898c8a",
+          "title": "pack: respect pack.window and core.bigFileThreshold",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1d4ac46fc4b5076e4e8002714a0110c09506ef37",
+          "title": "config: expose git_config_backend_from_string / git_config_backend_from_values",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a8d4e558a444aab2650d3bbbd0dbc3256b14dda6",
+          "title": "fix: force aligned access in SHA1DC via compile definition",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d59f04354d846a7305520d22fd2eb60d75d84612",
+          "title": "cmake: include DefaultCFlags before Check*/Find* modules",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c0d9b86cfcf3cb348d3ffac09dab404a8006423f",
+          "title": "fix: misaligned-uint32_t load in sha1_compression_states",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dae6a38582b8f187707c68b54089f34faa8980b8",
+          "title": "Address all review comments",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "67d4e09b4485900685fdb8f061655e6b6ad21ef4",
+          "title": "Create pr-comments-plan-2026-08-13-morning.md",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5948ef3809808096611792af9df74b76b8f62243",
+          "title": "CVE-2026-5917: Escape repo path in gen_proto()",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e5c47af62657a0488a2c8132f82ba92f85f4eae3",
+          "title": "docs: drop changelog entry",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d5354500620558b54a1217c11406d6316574d013",
+          "title": "test(odb): reads of truncated loose objects fail",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1c1ba2e77c0a333a4bc09d29c158a3584de942ff",
+          "title": "test(zstream): reject truncated zlib streams",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "5254f5dc4947e2590968294c07ee12653e541e0d",
+          "title": "fix(zstream): fail on truncated input instead of looping forever",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7d2e38063847b5eb05273eb74345017bd5dc539b",
+          "title": "tests: fix unused variable in progress test",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1e6aef73fd7f0a93656850babe33772196af621b",
+          "title": "ci: drop SHA256 builds, add reftable builds to nightlies",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "42ba2b81cb6774fe7060e791b3a168d97dcf27fb",
+          "title": "ci: propagate CLAR_REF_FORMAT variable",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1509625d4a708e51a76fb1157ee220dd34e2540f",
+          "title": "merge: add reftable octopus test resources",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dd783af831206a2e1dbf6d38a896325b3e9724cd",
+          "title": "Fix test failure on MSVC",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9a25a9803c6cdf2a1c58b3ee26d103728dbbd86e",
+          "title": "merge: octopus merge updates",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "97c3475f1e80acb1ca958522e92c459fd0629dd2",
+          "title": "docs: fix six \\param names that do not match the signatures",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7622f60c1097254f1098f9e699f242e0c078fc7c",
+          "title": "Fixes: OID-format check, parser test offsets, geteuid",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e383aa182d9741756d565295b956155fc3885c16",
+          "title": "Remove branch-local plan",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "80430a483479c6d9401271c1c8547afbe2b0386f",
+          "title": "bundle: fix header scanning, probe order, and cancellation",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f302e86641d9cb44d30bfeff208a3640e67ff8ab",
+          "title": "bundle: bound header lines; drop initial-branch selection",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3db9e1c9d12c93a0706aa8ab397534038e951362",
+          "title": "Update plan.md",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e1990af88fa2d14584da83e1a34e92f95c3134d6",
+          "title": "bundle: fetch and clone from bundle files",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dba4d860308612cc6522a2d923bfd6f39ca4d7be",
+          "title": "bundle: parse bundle headers",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0678267a5004878c8a67245c59d5122ca43e26ea",
+          "title": "clone: select the initial branch when HEAD is absent",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4de8ad11e746cddf9503aeae339735cb17fbe094",
+          "title": "Create branch-local plan for first phase of bundle implementation",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0c3cf4e99fb0417bdead8f447e49565724c84f34",
+          "title": "index: fixups for index extension support",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ff0bf42d46a1a119857aac05d8bf02e0bfae6d4e",
+          "title": "path: initialize diriter iconv state",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0b3e66f8667f9df6f2cb99f5865b153837d3b7ac",
+          "title": "ci: update old linux to use new git",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0a25fe3692ca0e96eebaafe3e35728a2a0d7d5dc",
+          "title": "sha256: update documentation",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7831747def07108df5b14afb74988b2294cecfd5",
+          "title": "sha256: skip gitdaemon tests on windows",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "31bb3248479446afb8fcc4d96c95683807e65b2c",
+          "title": "ci: report git version",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c0d2d4a62c7cec36badcdb80b21147c5ab6441c3",
+          "title": "ci: remove experimental build",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "605f34a019dbb6f0e4a1760df44a5ebe82abcdc0",
+          "title": "sha256: it's what's for breakfast",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3db3d5fb643c0c4a46f9cbd6395369139b157fe8",
+          "title": "reftable: include testrepo_256 reftable resource",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9b1ca879fc6606fbad7ea50355a2322784ff3764",
+          "title": "reftable: copy the id value, not the struct",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4d2751d5862e7ea8de35acf8cebffc81be90ba4a",
+          "title": "Apply suggestions from code review",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "52a480e4abf592df1105928075611fc91c13f7ff",
+          "title": "cmake: update build visibility",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cb6e1d5f227f758c6f6b57dc9a33f5f02cabe37e",
+          "title": "Merge remote-tracking branch 'pr/7112' into windows_static",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "56b7e8bde16cffbd2f747f8d4348a3fe09a67d0f",
+          "title": "win32: complete removal of PROGRAMDATA",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8ceb52bcc86b4edfd6037e445bed543d1c3bed05",
+          "title": "Merge branch 'pr/6152' into main",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b3ce32d464b59fc2ad738a78e7289e65ae0c6508",
+          "title": "index: fix discarded insertion position in D/F conflict check",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "59f75b27b6de66130758685f4632441d6d00ddaa",
+          "title": "refdb/reftable: suppress deletions",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4e24f0ffbfc95f5d5832478eaefe944732dee8a9",
+          "title": "refdb/reftable: adjust to split of stack and write options",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9a8bdbda78b095375a8916225320ebdabb55172f",
+          "title": "deps/reftable: update to 0b75ef5168",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4639bab6c28a280ef8da2b4d540e4ff91e10e43b",
+          "title": "ci: update bitbucket usage with a proper secret",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f3a425b5b8e763afe06c37225b74040aad06e871",
+          "title": "docs: specify filter flags",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2ad9d012d2474c82c35b46260e4103ad8b7e3aee",
+          "title": "cli: free the fetchspec we create",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c7dc178dd20645cc0c897bc5a4dcb29521b4df4d",
+          "title": "cmake: mark system libraries are private link libraries",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8afff16ed457145cb24df531983f02ea8e093de3",
+          "title": "cli: Set remote_cb clone option when branch and depth are specified",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b3bfa729ea250bc3b03ba1dbd0e98f4b1e79d32c",
+          "title": "repository: use commondir for is_shallow",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "967b28f0e5e10a81021cf398bef9fba8b4c6774a",
+          "title": "blame: guard against NULL hunk summary when duplicating",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8f92f45200873611a9f7ebf092e918f2c37592eb",
+          "title": "rebase: make a deep copy of the options",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "36b8879154a1b9d22d2c0fde88053299d01517c7",
+          "title": "blame: handle hunk creation failures",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "07de6a7e438f95ac9a6efd3222a82117e871ed27",
+          "title": "http: give auth callback current host",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d7a9fb87f504434e9f45228678953c4fa56e7640",
+          "title": "transport: ensure we were given enough caps",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "467c2d95ed663df722f83a5960edf568514b128c",
+          "title": "submodule: check paths for escaping",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ef086bc3e4eedf62be38a910381aae24d49871ff",
+          "title": "Fix inverted IP SubjectAltName comparison in OpenSSL backend",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c6ba959eb343db4fd47516d1e498e596e57ea1c5",
+          "title": "mmap: use private mappings for read-only files",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d353a2e6047d7f543bf84440d81bf7a972945b69",
+          "title": "ci: use new atlassian tokens",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "7b38b58ce90823d62fa613516207f4c588d89ce1",
+          "title": "Fix stray space indentation instead of tab",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0bc19591d613eb842c98bcbe4c6f3e171b242dbe",
+          "title": "Move knownhost_init earlier to fix segfault",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "89317f03832ceac50f1ca0f3f9de48bdb8ff818e",
+          "title": "Add Git2Dart to README.md",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "be8a761157aa2cb1dc76af7d26f74435528decdf",
+          "title": "docs: specify flags parameters",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "6dc35d48149a6a872906f82a3ced660174862bcd",
+          "title": "stream: use proper typedefs for the callbacks",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d9154e18858320e7e1456e2cd6fe83eecfff55f4",
+          "title": "docs: specify options structure init",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "e32cb67d61ac85b24cb788a922422c9b0d8dca35",
+          "title": "docs: specify out params",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d5af509e7c560e6931feccf7d3355a0c3053985e",
+          "title": "cmake: bring back hidden visibility for the static build",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "af11609f3df67b8cebbfa68189c498c072c06354",
+          "title": "revwalk: Fix root commits being dropped if expact path is set",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "44c05e5d12f2b8b86b9730bb50f27daf74143782",
+          "title": "fs: removed unused variable",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f9f36a6fce8cef6fc912b3c2c219e1d8ab847115",
+          "title": "Extend Win32 safe.directory admin-owner check to also cover non-elevated processes",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cc477ee897bac9af697d642430130be6f912fab8",
+          "title": "Support non-elevated admin user check on Windows",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dc6ffe0a3e51bf1742cc48d671c4e845cb785e4d",
+          "title": "Add support for reading bloom filter chunks",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f6508bc525edf4c60fdd763078beb78fa209eacf",
+          "title": "Add option to filter revwalk based on pathspec",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "74e9a78d43cc5f6518b54e375f23adfe9b24efb0",
+          "title": "ci: only publish documentation on the main repo",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "72d4157dff3e9dfa37fd00ab2e008fd598acbbb8",
+          "title": "repo: simplify safe.directory checks",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2eed889d8a006693a892024e8ffcd735262ab76d",
+          "title": "repo: improve wildcard safe.directory tests",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "477115fc8fc801d8e4bebc649a12af070ac5743e",
+          "title": "Merge pull request #7123 from DanConwayDev/download-assume-serve-oid",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "37dca28e7eed73140674cea5140bd88a473e60b7",
+          "title": "cli: introduce a commit command",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "ca77af7a9a0d9c09e4c49db94c125af3a053d6cc",
+          "title": "cli: update opt parsing to allow optional values",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "59abaf51e17ee20fc75e5c56133c80771bcbf5e4",
+          "title": "cli: add a CLI_ASSERT macro",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0239d68bb26718c3d2bb06498478c7ea609b4280",
+          "title": "process: allow `NULL` options",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "f8823e4e11e8afcc53ef59972f854ff88057b11b",
+          "title": "commit: add headers and signature to `create_from`",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "05c4b5cf957ea1d6d9c9202ee7902b326cd0918d",
+          "title": "commit: introduce `git_commit_amend_from_...`",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "16b12ff3c57ad4d28000eb93825a5bb59a88adb7",
+          "title": "commit: introduce `git_commit_create_from_tree`",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "096cc6f76ddfaf0a5dc46268e5eb3f60cbd0d45f",
+          "title": "commit: introduce a signing callback",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a7786fcd7e13460c16f3f18978a8544702642522",
+          "title": "commit: support custom user-specified headers",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "cf02e92b5455ddde55259003769c87d463047d66",
+          "title": "commit: introduce commit creation options",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2e3ec8d877501e6f002f4cf4a3175d40ed292c2f",
+          "title": "Add support for reading newer commit graphs by skip reading GDA2/GDO2",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3c7234e3a0653db0c8b3c4699bc58ce9b84c1955",
+          "title": "Update filter.h",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3f1d5c1fa9468a3fabac6c2a862a732b7d3fec15",
+          "title": "Fix a small documentation error",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0808a4b65008621a01466904c27ac10f64513bd9",
+          "title": "Apply suggestion from @ethomson",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "77234526806a043ee057126709426e4756cea0af",
+          "title": "build: only set _FILE_OFFSET_BITS on non-Windows",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "d70e2f69ee4957268496af4f4fd718c523d7c0ce",
+          "title": "ci: drop coverity, add sonarqube",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "9710edbd8bdc88020c50995ae65b9137afe59048",
+          "title": "regex: apple's regcomp got weird with locales",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "766d62bc28fd9ac3006abc6dac195c693de4a0a2",
+          "title": "examples: don't system() anything",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "873ab30fe48dac9b3f724799c2123380294466be",
+          "title": "hashmap: correctly sized MAX",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1b4eaa33099e5053f427d9426e8c64117674d705",
+          "title": "commit.h: remove stray `*` in `git_commit_amend()` docs",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "57877524482fe6e46afdbf636f5467e7f9a33fe5",
+          "title": "Merge pull request #7150 from ambv/rebase-example",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "84806965a09eb2a6a66427d53de329185642b6e5",
+          "title": "tests: Remove GITTEST_FLAKY_STAT environment variable.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4ae8367b4e6eb009dac9d2d0df4b6a72bf9137a3",
+          "title": "tests: Fix stat tests on 32bit systems.",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "c90dc5284e5f72146c85141c9e0a69e813bdfc7f",
+          "title": "Add support for \"/*\" wildcard in safe.directory",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "83f6d0edc4b1f2ed9a8897639cf7467984ebc36e",
+          "title": "cli: avoid uninitialized variable warnings",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1ef0088b71592e9985b370b43ad35146f2599d3a",
+          "title": "midx: avoid uninitialized variable",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "42661d7745a207b7361b49a4a7295e1c0161ddf6",
+          "title": "index: initialize `best_len` unnecessarily",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "2fe5b9eee68475b77bac6c60483c110fce643b85",
+          "title": "hashmap: initialize the variable",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "8555cc4402a5df61f69d12688e304a292aa6f741",
+          "title": "cmake: correct private/public include split",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "fbad63cc822218ddbbc2cc991db54c7069e15ff9",
+          "title": "cmake: build RelWithDebInfo by default",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "b9ff26de1ab50dbcaa501c865c34b95a357780d5",
+          "title": "ci: move more flags to global flags",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3d1e45895eca3e1f9237db0d7bbda6be2a343e1e",
+          "title": "fix: Recognize relative worktrees extension",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "1ab42f3acb19d2dd3e9ae0fc53ed07c06f7bf492",
+          "title": "cmake: use configure_file for generated headers",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "45567bebb757ac1832999d15184a15bfd7d84671",
+          "title": "ssh: only allow not found (nonexistent) HOME",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "0e95b722770f43d35146f23dc57c505d3bf72aaf",
+          "title": "load_known_hosts: do not fail if homedir is invalid",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "3a244c6875d7077120ffb36a0c67f03437ee5071",
+          "title": "Merge pull request #7052 from QiuYitai/main",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "4e7a7e090cd9fd8ef74d19a8738b3e507f164a5c",
+          "title": "Merge pull request #7139 from dyfer/fix-xcode-static-lib",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "93b16df1f12470fd56ba3593ff1745371f63d36b",
+          "title": "Set `revspec->from` to `NULL` after freeing",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "dac34eeecd26b9fca686a5029b3134410c7bd6df",
+          "title": "Add build flag for disable http transport",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "509ac11975469ac2c1d8744882e04db62da9f754",
+          "title": "Zero indexer stats in pack objects",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "af304578e1503ea80b96084466b797b7ae4c19ca",
+          "title": "Merge pull request #7049 from mathworks/git_indexer_stats_init",
+          "reason": "No eligible workload mapping in the reviewed set"
+        },
+        {
+          "sha": "a25d9a18fa3baffd3f8ff96a48ef08938aa3be71",
+          "title": "xdiff: don't try to malloc 0 bytes",
+          "reason": "No eligible workload mapping in the reviewed set"
+        }
+      ]
+    }
+  }
+}

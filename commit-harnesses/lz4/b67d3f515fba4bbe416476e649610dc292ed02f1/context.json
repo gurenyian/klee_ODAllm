@@ -1,0 +1,28 @@
+{
+  "project": "lz4",
+  "sha": "b67d3f515fba4bbe416476e649610dc292ed02f1",
+  "parent": "42dadb27115ddd12b39ca423ed2e4f97f9300542",
+  "tests": [
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c",
+    "tests/unit/unittest_lz4frame.c"
+  ],
+  "changes": {
+    "lib/lz4.c": [
+      2224,
+      2225,
+      2347,
+      2450,
+      2488,
+      2494,
+      2522,
+      2524,
+      2525,
+      2526,
+      2527,
+      2528
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4.c decompress_safe_errorCodes; lib/lz4.c distinct -1/-2/-3 decompression error codes",
+  "symbolic_domain": "32 symbolic compressed bytes; src_size 0..32; dst_cap 0..160; partial toggle with target 0..dst_cap"
+}

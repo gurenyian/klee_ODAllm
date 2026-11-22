@@ -1,0 +1,17 @@
+{
+  "project": "zlib",
+  "sha": "e7bb9788e0f0e9252de04fc52c3ada4ddede2f7d",
+  "parent": "40e399f1ee97b923058e4662456d941f51d1c9a4",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "inflate.c": [
+      923
+    ]
+  },
+  "reference": "test/infcover.c cover_support prime and cover_inflate fixed-block cases; inflate LEN fast-path guard",
+  "symbolic_domain": "24 symbolic compressed bytes; length 1..24; capacity 64..512; prime bits 0..16 and arbitrary value"
+}

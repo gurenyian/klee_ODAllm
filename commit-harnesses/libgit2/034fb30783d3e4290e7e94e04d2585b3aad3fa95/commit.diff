@@ -1,0 +1,33 @@
+commit 034fb30783d3e4290e7e94e04d2585b3aad3fa95
+Author:     Edward Thomson <ethomson@edwardthomson.com>
+AuthorDate: Sun May 10 21:07:23 2026 +0100
+Commit:     Edward Thomson <ethomson@edwardthomson.com>
+CommitDate: Sun May 10 21:07:23 2026 +0100
+
+    runtime: initialize the variable
+    
+    gcc thinks this could be uninitialized; make it so.
+
+diff --git a/src/util/runtime.c b/src/util/runtime.c
+index a7711ff..b37831a 100644
+--- a/src/util/runtime.c
++++ b/src/util/runtime.c
+@@ -105,17 +105,17 @@ GIT_INLINE(int) init_unlock(void)
+ 
+ # define init_lock() git__noop()
+ # define init_unlock() git__noop()
+ 
+ #endif
+ 
+ int git_runtime_init(git_runtime_init_fn init_fns[], size_t cnt)
+ {
+-	int ret;
++	int ret = 0;
+ 
+ 	if (init_lock() < 0)
+ 		return -1;
+ 
+ 	/* Only do work on a 0 -> 1 transition of the refcount */
+ 	if ((ret = git_atomic32_inc(&init_count)) == 1) {
+ 		if (init_common(init_fns, cnt) < 0)
+ 			ret = -1;

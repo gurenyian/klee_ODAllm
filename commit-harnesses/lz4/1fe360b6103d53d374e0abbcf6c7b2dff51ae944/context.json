@@ -1,0 +1,21 @@
+{
+  "project": "lz4",
+  "sha": "1fe360b6103d53d374e0abbcf6c7b2dff51ae944",
+  "parent": "3de0d13f13e357f122ee83fc5cced4857389c006",
+  "tests": [
+    "tests/unit/unittest_lz4frame.c",
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c"
+  ],
+  "changes": {
+    "lib/lz4frame.c": [
+      3117,
+      3302,
+      3303,
+      3304,
+      3305
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4frame.c decompress_blockExceedsContentSize; lib/lz4frame.c LZ4F_decodeBlock/LZ4F_decompress contentSize checks",
+  "symbolic_domain": "24 symbolic block bytes; blk_len 1..24; declared contentSize 0..40; compressed/uncompressed flag; linked/independent mode"
+}

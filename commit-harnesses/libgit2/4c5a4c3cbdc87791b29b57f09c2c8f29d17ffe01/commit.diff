@@ -1,0 +1,158 @@
+commit 4c5a4c3cbdc87791b29b57f09c2c8f29d17ffe01
+Author:     tarann26 <taranveeranand26@gmail.com>
+AuthorDate: Fri Jul 31 07:12:25 2026 -0400
+Commit:     tarann26 <taranveeranand26@gmail.com>
+CommitDate: Fri Jul 31 07:12:25 2026 -0400
+
+    patch: accept empty-file diffs with no hunk
+    
+    When a new file is empty, git's diff for staging it consists of only
+    a `diff --git` line, a `new file mode` line, and an `index` line --
+    there is no hunk, since there is no content to show. Parsing such a
+    diff currently fails with "unexpected header line", because the
+    header state machine has no accepting transition out of STATE_INDEX
+    when the header ends there instead of continuing on to a `---`/`+++`
+    pair or a binary marker. The same gap also broke a multi-file patch
+    whose first file was an empty add, since a following `diff --git`
+    line right after STATE_INDEX was likewise unrecognized.
+    
+    Fix this by accepting STATE_INDEX as a second terminal state and by
+    adding a transition that lets a new `diff --git` header begin from
+    STATE_INDEX, mirroring the existing STATE_END handling for both.
+    
+    Fixes #6778.
+
+diff --git a/src/libgit2/patch_parse.c b/src/libgit2/patch_parse.c
+index 0a15717..3c2a062 100644
+--- a/src/libgit2/patch_parse.c
++++ b/src/libgit2/patch_parse.c
+@@ -423,16 +423,17 @@ static const parse_header_transition transitions[] = {
+ 	{ "rename old "         , STATE_SIMILARITY, STATE_RENAME,     parse_header_renamefrom },
+ 	{ "copy from "          , STATE_SIMILARITY, STATE_COPY,       parse_header_copyfrom },
+ 	{ "rename to "          , STATE_RENAME,     STATE_END,        parse_header_renameto },
+ 	{ "rename new "         , STATE_RENAME,     STATE_END,        parse_header_renameto },
+ 	{ "copy to "            , STATE_COPY,       STATE_END,        parse_header_copyto },
+ 
+ 	/* Next patch */
+ 	{ "diff --git "         , STATE_END,        0,                NULL },
++	{ "diff --git "         , STATE_INDEX,      0,                NULL },
+ 	{ "@@ -"                , STATE_END,        0,                NULL },
+ 	{ "-- "                 , STATE_INDEX,      0,                NULL },
+ 	{ "-- "                 , STATE_END,        0,                NULL },
+ };
+ 
+ static int parse_header_git(
+ 	git_patch_parsed *patch,
+ 	git_patch_parse_ctx *ctx)
+@@ -481,17 +482,17 @@ static int parse_header_git(
+ 
+ 		if (!found) {
+ 			error = git_parse_err("invalid patch header at line %"PRIuZ,
+ 				ctx->parse_ctx.line_num);
+ 			goto done;
+ 		}
+ 	}
+ 
+-	if (state != STATE_END) {
++	if (state != STATE_END && state != STATE_INDEX) {
+ 		error = git_parse_err("unexpected header line %"PRIuZ, ctx->parse_ctx.line_num);
+ 		goto done;
+ 	}
+ 
+ done:
+ 	return error;
+ }
+ 
+diff --git a/tests/libgit2/patch/parse.c b/tests/libgit2/patch/parse.c
+index d90576e..120b964 100644
+--- a/tests/libgit2/patch/parse.c
++++ b/tests/libgit2/patch/parse.c
+@@ -214,8 +214,52 @@ void test_patch_parse__truncated_no_newline_at_end_of_file(void)
+ }
+ 
+ void test_patch_parse__line_number_overflow(void)
+ {
+ 	git_patch *patch;
+ 	cl_git_fail(git_patch_from_buffer(&patch, PATCH_INTMAX_NEW_LINES, strlen(PATCH_INTMAX_NEW_LINES), NULL));
+ 	git_patch_free(patch);
+ }
++
++/*
++ * A newly added, empty (zero-byte) file produces a diff with a `diff --git`
++ * line, a `new file mode` line, and an `index` line -- and nothing else,
++ * since there is no content to show. Confirm this parses successfully
++ * instead of failing with "unexpected header line" (#6778).
++ */
++void test_patch_parse__issue_6778_added_empty_file(void)
++{
++	git_patch *patch;
++	const git_diff_delta *delta;
++
++	cl_git_pass(git_patch_from_buffer(&patch, PATCH_ADD_EMPTY_FILE,
++		strlen(PATCH_ADD_EMPTY_FILE), NULL));
++
++	cl_assert((delta = git_patch_get_delta(patch)) != NULL);
++	cl_assert_equal_i(GIT_DELTA_ADDED, delta->status);
++	cl_assert_equal_s("file", delta->new_file.path);
++	cl_assert(delta->new_file.mode == GIT_FILEMODE_BLOB);
++	cl_assert_equal_i(0, (int)git_patch_num_hunks(patch));
++
++	git_patch_free(patch);
++}
++
++/*
++ * An empty-file add followed immediately by another file's `diff --git`
++ * header (no `---`/`+++`/hunk in between) must not be mistaken for an
++ * invalid header (#6778).
++ */
++void test_patch_parse__issue_6778_added_empty_file_multiple(void)
++{
++	git_patch *patch;
++	const git_diff_delta *delta;
++
++	cl_git_pass(git_patch_from_buffer(&patch, PATCH_ADD_EMPTY_FILE_MULTIPLE,
++		strlen(PATCH_ADD_EMPTY_FILE_MULTIPLE), NULL));
++
++	cl_assert((delta = git_patch_get_delta(patch)) != NULL);
++	cl_assert_equal_i(GIT_DELTA_ADDED, delta->status);
++	cl_assert_equal_s("file", delta->new_file.path);
++	cl_assert_equal_i(0, (int)git_patch_num_hunks(patch));
++
++	git_patch_free(patch);
++}
+diff --git a/tests/libgit2/patch/patch_common.h b/tests/libgit2/patch/patch_common.h
+index 7e2cb6a..8fea355 100644
+--- a/tests/libgit2/patch/patch_common.h
++++ b/tests/libgit2/patch/patch_common.h
+@@ -937,16 +937,31 @@
+ 	"diff --git a/sp ace.txt b/sp ace.txt\n" \
+ 	"deleted file mode 100644\n" \
+ 	"index 789819226..000000000\n" \
+ 	"--- a/sp ace.txt\n" \
+ 	"+++ /dev/null\n" \
+ 	"@@ -1 +0,0 @@\n" \
+ 	"-a\n"
+ 
++/* a newly added, empty (zero-byte) file has no hunk at all: see #6778 */
++#define PATCH_ADD_EMPTY_FILE \
++	"diff --git a/file b/file\n" \
++	"new file mode 100644\n" \
++	"index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n"
++
++/* an added empty file immediately followed by another file's header: see #6778 */
++#define PATCH_ADD_EMPTY_FILE_MULTIPLE \
++	"diff --git a/file b/file\n" \
++	"new file mode 100644\n" \
++	"index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n" \
++	"diff --git a/other b/other\n" \
++	"new file mode 100644\n" \
++	"index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n"
++
+ #define PATCH_CRLF \
+ 	"diff --git a/test-file b/test-file\r\n" \
+ 	"new file mode 100644\r\n" \
+ 	"index 0000000..af431f2 100644\r\n" \
+ 	"--- /dev/null\r\n" \
+ 	"+++ b/test-file\r\n" \
+ 	"@@ -0,0 +1 @@\r\n" \
+ 	"+a contents\r\n"

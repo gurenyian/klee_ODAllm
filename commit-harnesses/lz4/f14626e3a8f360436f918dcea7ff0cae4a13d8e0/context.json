@@ -1,0 +1,18 @@
+{
+  "project": "lz4",
+  "sha": "f14626e3a8f360436f918dcea7ff0cae4a13d8e0",
+  "parent": "ebf8859ddb62cfe1ce2eb1eee4f5bee94a5f21b1",
+  "tests": [
+    "tests/unit/unittest_lz4hc.c",
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4frame.c"
+  ],
+  "changes": {
+    "lib/lz4hc.c": [
+      1691,
+      1694
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4hc.c compress_HC_extendedState; lib/lz4hc.c LZ4_resetStreamHC on garbage state",
+  "symbolic_domain": "symbolic garbage fill byte 0..255; level -1..12; 8 payload patterns; len 0..64; dst_cap 0..128"
+}

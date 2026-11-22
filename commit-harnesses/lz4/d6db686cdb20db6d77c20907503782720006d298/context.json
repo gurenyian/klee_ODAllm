@@ -1,0 +1,31 @@
+{
+  "project": "lz4",
+  "sha": "d6db686cdb20db6d77c20907503782720006d298",
+  "parent": "b4e61ba23cf5a3ac37445ffe50ef47db21216169",
+  "tests": [
+    "tests/unit/unittest_lz4frame.c",
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c"
+  ],
+  "changes": {
+    "lib/lz4frame.c": [
+      1002,
+      1003,
+      1032,
+      1033,
+      1034,
+      1035,
+      1036,
+      1037,
+      1038,
+      1039,
+      1040,
+      1041,
+      1042,
+      1043,
+      1044
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4frame.c compressBegin_usingDict_linkedBlocks; lib/lz4frame.c raw dict copy into tmpBuff (>64KB & <=64KB)",
+  "symbolic_domain": "use_dict toggle; dict sizes {0,32,1024,65536,65600}; linked/independent; autoFlush 0..1; levels 0/1/3; 4 payload kinds; split {0,16,32,64}"
+}

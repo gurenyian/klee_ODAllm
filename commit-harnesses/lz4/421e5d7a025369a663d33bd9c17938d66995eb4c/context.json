@@ -1,0 +1,35 @@
+{
+  "project": "lz4",
+  "sha": "421e5d7a025369a663d33bd9c17938d66995eb4c",
+  "parent": "d5c41a3b712a74326aaee0b3ee6ad458f9c04ceb",
+  "tests": [
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c",
+    "tests/unit/unittest_lz4frame.c"
+  ],
+  "changes": {
+    "lib/lz4.c": [
+      559,
+      560,
+      561,
+      562,
+      563,
+      564,
+      565,
+      566,
+      567,
+      568,
+      569,
+      570,
+      2396,
+      2398,
+      2399,
+      2400,
+      2401,
+      2402,
+      2403
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4.c dictionary decompression; lib/lz4.c LZ4_wildCopy16 extDict fast loop",
+  "symbolic_domain": "96 symbolic dict bytes; 32 symbolic compressed block bytes; dict_size 1..96; src_size 1..32; dst_cap 64..256"
+}

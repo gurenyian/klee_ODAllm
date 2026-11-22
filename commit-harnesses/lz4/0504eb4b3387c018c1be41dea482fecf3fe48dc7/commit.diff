@@ -1,0 +1,68 @@
+commit 0504eb4b3387c018c1be41dea482fecf3fe48dc7
+Author:     immanuwell <pchpr.00@list.ru>
+AuthorDate: Fri Oct 30 15:39:59 2026 +0400
+Commit:     immanuwell <pchpr.00@list.ru>
+CommitDate: Fri Oct 30 15:39:59 2026 +0400
+
+    lz4frame: avoid a zero offset on a null pending pointer
+    
+    LZ4F_copyPending() advanced cctx->pending by n even when n is 0, so the
+    first call on a fresh context (nothing buffered yet) added 0 to a null
+    pointer : undefined behavior, harmless on every real compiler, caught
+    by UBSan. Reproduces with LZ4F_compressFrame(dst, cap, NULL, 0, NULL),
+    already exercised by compressFrame_referenceEmptyFrame ; it doesn't
+    abort there because usan makes pointer-overflow recoverable, for an
+    unrelated reason (the decoder's base pointer, since 2020). Same exact
+    message was reported for lz4.c in #857 and fixed there.
+    
+    The pointer now only advances when something is actually copied.
+
+diff --git a/NEWS b/NEWS
+index 13bbfc8..ceb2b5c 100644
+--- a/NEWS
++++ b/NEWS
+@@ -3,16 +3,17 @@ fix  : decoding into a ring buffer of `LZ4_decoderRingBufferSize()` could corrup
+ fix  : `LZ4_compress_fast_continue()` produced wrong data when a block overwrote its whole previous block
+ fix  : `LZ4_compress_destSize_extState()` corrupted data with `acceleration <= 0`, and could read out of bounds (since v1.10.0)
+ fix  : negative sizes crashed `LZ4_decompress_safe_partial()` (since v1.9.3) and `LZ4_decompress_fast()` (since v1.9.4)
+ fix  : `LZ4_saveDict()` with a negative `dictSize` copied up to 64 KB into `safeBuffer`, by @arthuz-th
+ fix  : `LZ4_saveDictHC()` before any compression (new or reset stream) corrupted the next compressed block
+ fix  : deprecated `LZ4_compressHC2_continue()` crashed after `LZ4_slideInputBufferHC()` (since v1.8.2)
+ fix  : `LZ4_compress_HC_continue_destSize()` corrupted the next block after a call which didn't consume its whole input (since v1.8.0), reported by @freedom-winds
+ fix  : `LZ4_decompress_safe_partial()` could leave previous `dst` content in decoded data with an invalid offset 0 (since v1.8.3)
++fix  : `LZ4F_compressFrame()` and the first call of a new frame applied a zero pointer offset on an empty pending buffer (since v1.10.1)
+ fix  : heap overflow with an invalid `blockSizeID` in `LZ4F_compressBegin()` and `LZ4F_writeOpen()`, by @jaypatrickhoward
+ fix  : `LZ4F_compressBegin()` failing on allocation left an inconsistent frame in progress : it is now invalidated
+ fix  : `LZ4F_uncompressedUpdate()` mixed with `LZ4F_compressUpdate()` could exceed `LZ4F_compressBound()`
+ fix  : `LZ4F_compressBegin()` could crash after a previous call failed to allocate its state (custom allocator)
+ fix  : `LZ4F_uncompressedUpdate()` supports linked blocks (it could produce corrupted frames, without error)
+ fix  : `LZ4F_compressBegin_usingDict()` ignored the dictionary with independent blocks : each block now uses it, as with a CDict (also multithreaded)
+ fix  : single-thread `lz4` could truncate concatenated frames with block checksums (wrong decompression hints)
+ fix  : `--favor-decSpeed` lost after the first block with `-BD`, and ignored with a dictionary
+diff --git a/lib/lz4frame.c b/lib/lz4frame.c
+index d80cf2f..5d97d0d 100644
+--- a/lib/lz4frame.c
++++ b/lib/lz4frame.c
+@@ -1319,18 +1319,20 @@ static size_t LZ4F_reserveStage(LZ4F_cctx_t* cctx)
+ }
+ 
+ /* copies pending output into @dst + @pos, as much as fits.
+  * @return : nb of bytes copied */
+ static size_t LZ4F_copyPending(LZ4F_cctx_t* cctx, BYTE* dst, size_t dstCapacity, size_t pos)
+ {
+     size_t const n = MIN(cctx->pendingSize, dstCapacity - pos);
+     assert(pos <= dstCapacity);
+-    if (n) memcpy(dst + pos, cctx->pending, n);
+-    cctx->pending += n;
++    if (n) {
++        memcpy(dst + pos, cctx->pending, n);
++        cctx->pending += n;
++    }
+     cctx->pendingSize -= n;
+     return n;
+ }
+ 
+ /* compression operations first emit output left pending by an incomplete LZ4F_flush(),
+  * entirely, since they must succeed : the flush ends there.
+  * @return : nb of bytes written into @dst, or an error code (callers invalidate the frame) */
+ static size_t LZ4F_emitPendingWhole(LZ4F_cctx_t* cctx, BYTE* dst, size_t dstCapacity)

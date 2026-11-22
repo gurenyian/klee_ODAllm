@@ -1,0 +1,32 @@
+commit 066e0b68a6c26d6b737bfad2ba395eb1317ca645
+Author:     Jason Gross <jason@theorem.dev>
+AuthorDate: Wed Aug 19 00:19:19 2026 +0000
+Commit:     Mark Adler <git@madler.net>
+CommitDate: Sun Nov 1 18:25:22 2026 -0800
+
+    Fix miscount of bytes consumed when returning Z_NEED_DICT.
+    
+    total_in was short six bytes in that case.
+
+diff --git a/inflate.c b/inflate.c
+index 2cbf719..f3ac3f9 100644
+--- a/inflate.c
++++ b/inflate.c
+@@ -703,16 +703,17 @@ int ZEXPORT inflate(z_streamp strm, int flush) {
+             NEEDBITS(32);
+             strm->adler = state->check = ZSWAP32(hold);
+             INITBITS();
+             state->mode = DICT;
+                 /* fallthrough */
+         case DICT:
+             if (state->havedict == 0) {
+                 RESTORE();
++                strm->total_in += in - strm->avail_in;
+                 return Z_NEED_DICT;
+             }
+             strm->adler = state->check = adler32(0L, Z_NULL, 0);
+             state->mode = TYPE;
+                 /* fallthrough */
+         case TYPE:
+             if (flush == Z_BLOCK || flush == Z_TREES) goto inf_leave;
+                 /* fallthrough */

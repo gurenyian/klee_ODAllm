@@ -1,0 +1,29 @@
+{
+  "project": "zlib",
+  "sha": "1e4178b27f458904d3d2e2256a831708912e8b1a",
+  "parent": "ea1bfb6bdc6e7dc05932021efeea84c55c84c0c3",
+  "tests": [
+    "test/infcover.c",
+    "test/example.c",
+    "test/minigzip.c"
+  ],
+  "changes": {
+    "deflate.c": [
+      676,
+      677,
+      678,
+      679,
+      680,
+      681,
+      682,
+      683,
+      684,
+      685,
+      686,
+      687,
+      699
+    ]
+  },
+  "reference": "test/example.c test_flush/test_large_deflate; deflate.c unfinished stream reset",
+  "symbolic_domain": "48 symbolic bytes; split 0..48; capacity 1..256; level 0..2; NO_FLUSH or SYNC_FLUSH; windowBits=9 memLevel=1"
+}

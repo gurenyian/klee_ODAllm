@@ -1,0 +1,20 @@
+{
+  "project": "lz4",
+  "sha": "0504eb4b3387c018c1be41dea482fecf3fe48dc7",
+  "parent": "b4e61ba23cf5a3ac37445ffe50ef47db21216169",
+  "tests": [
+    "tests/unit/unittest_lz4.c",
+    "tests/unit/unittest_lz4hc.c",
+    "tests/unit/unittest_lz4frame.c"
+  ],
+  "changes": {
+    "lib/lz4frame.c": [
+      1327,
+      1328,
+      1329,
+      1330
+    ]
+  },
+  "reference": "tests/unit/unittest_lz4frame.c compressFrame_referenceEmptyFrame & partial LZ4F_flush; lib/lz4frame.c LZ4F_copyPending",
+  "symbolic_domain": "6 payload patterns; len in {0,4,16,32,64}; NULL-input toggle; flush_cap 0..32; compressFrame vs streaming flush; blockMode & checksum"
+}

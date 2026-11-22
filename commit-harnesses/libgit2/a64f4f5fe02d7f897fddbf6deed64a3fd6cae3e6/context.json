@@ -1,0 +1,22 @@
+{
+  "project": "libgit2",
+  "sha": "a64f4f5fe02d7f897fddbf6deed64a3fd6cae3e6",
+  "parent": "0551dfd4ad989b6a3d5683c0d4cf326c6efef929",
+  "tests": [
+    "tests/libgit2/diff/patch.c",
+    "tests/libgit2/diff/parse.c",
+    "tests/libgit2/core/opts.c",
+    "tests/libgit2/config/read.c",
+    "tests/util/sha1.c",
+    "tests/libgit2/delta/apply.c",
+    "tests/libgit2/core/structinit.c",
+    "tests/libgit2/threads/basic.c"
+  ],
+  "changes": {
+    "src/libgit2/settings.c": [
+      181
+    ]
+  },
+  "reference": "tests/libgit2/core/opts.c; src/libgit2/settings.c GIT_OPT_GET_CACHED_MEMORY atomic retrieval",
+  "symbolic_domain": "symbolic cache enable flag, object type, cache max_storage 0..65536, and object limit 0..4096"
+}
