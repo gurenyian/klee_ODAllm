@@ -16,6 +16,7 @@ from examples.online_summary.dynamic import discover, instrument, reference_driv
 from examples.online_summary.run import command, execute_klee
 from oda_commit import Runner, changed_lines, copy_partial_checkout, default_config, save
 from examples.online_summary.generic_abi import configuration, require_runtime
+from examples.online_summary.offline import run_offline
 
 
 def loaded_compiled_sites(events, stderr):
@@ -46,8 +47,12 @@ def compare_coverage(groups):
                 causal_attribution='aggregate coverage does not attribute lines to a particular stub')
 
 
-def workflow_diagnostics(selection_audit, candidates, trace, events, adopted, groups, comparison):
-    requests = [row['site'] for row in trace if row['decision'] == 'request']
+def workflow_diagnostics(selection_audit, candidates, trace, events, adopted, groups, comparison,
+                         offline=None):
+    all_events = ([event for iteration in offline['iterations'] for event in iteration['events']]
+                  if offline else events)
+    requests = ([event['site'] for event in all_events] if offline else
+                [row['site'] for row in trace if row['decision'] == 'request'])
     reached = {row['site'] for row in trace}
     uses = sum(row['decision'] == 'stub_used' for row in trace)
     site_activity = [dict(key=candidate['key'], reached=index in reached,
@@ -59,8 +64,8 @@ def workflow_diagnostics(selection_audit, candidates, trace, events, adopted, gr
     counts = dict(repository_dependencies_scanned=len(selection_audit),
                   eligible_dependencies=len(candidates), reached_sites=len(reached),
                   summary_requests=len(requests), model_attempts=sum(
-                      len(event.get('attempts', [])) for event in events),
-                  model_accepted=sum(bool(event.get('adopted')) for event in events),
+                      len(event.get('attempts', [])) for event in all_events),
+                  model_accepted=sum(bool(event.get('adopted')) for event in all_events),
                   stubs_loaded=len(adopted), stub_uses=uses,
                   valid_replays={name: group['real_replays'] for name, group in groups.items()},
                   changed_lines_hit={name: (group['coverage'] or {}).get('changed_lines_hit', 0)
@@ -97,7 +102,7 @@ def workflow_diagnostics(selection_audit, candidates, trace, events, adopted, gr
                 selection_rejections=dict(reasons.most_common()),
                 klee_errors=klee_errors,
                 request_failures=dict(Counter(event.get('reason', event.get('failure'))
-                    for event in events if not event.get('adopted'))),
+                    for event in all_events if not event.get('adopted'))),
                 censored=any(group['censored'] for group in groups.values()))
 
 
@@ -135,17 +140,21 @@ def checkout(source, repo, commit):
 
 def compile_experiment(source, output, names, harness, candidates, clang, klee_root, cflags, ldflags,
                        state_aware=False, expression=False, stub=False, typed=False,
-                       compiled_c=False, source_cflags=None):
+                       compiled_c=False, source_cflags=None, direct_link=False):
     build = output / 'build'
     build.mkdir()
-    instrument(source, names, candidates, build / 'policy_source', state_aware, expression,
-               stub, typed, compiled_c)
+    if not direct_link:
+        instrument(source, names, candidates, build / 'policy_source', state_aware, expression,
+                   stub, typed, compiled_c)
     if not stub and not typed:
         reference_driver(candidates, build / 'reference_driver.c')
     includes = ['-I' + str(ROOT / 'include'), '-I' + str(klee_root / 'include'), '-I' + str(EXAMPLE),
                 *(['-I' + str(source / Path(name).parent) for name in names]
                   if source_cflags is None else [])]
     for group in ('baseline', 'policy'):
+        if direct_link and group == 'policy':
+            # run_direct builds the only policy module after generating the bodies.
+            continue
         objects = []
         for index, name in enumerate(names):
             origin = source if group == 'baseline' else build / 'policy_source'
@@ -180,9 +189,17 @@ def compile_experiment(source, output, names, harness, candidates, clang, klee_r
         command([clang, '-std=c11', '-O0', *includes, *cflags,
                  *[source / name for name in names if name != harness],
                  build / 'reference_driver.c', *ldflags, '-o', build / 'reference'])
-    command([clang, '-std=c11', '-O2', '-shared', '-fPIC', EXAMPLE / 'dynamic_hook.c',
-             '-o', build / 'dynamic_hook.so'])
+    if not direct_link:
+        command([clang, '-std=c11', '-O2', '-shared', '-fPIC', EXAMPLE / 'dynamic_hook.c',
+                 '-o', build / 'dynamic_hook.so'])
     return build
+
+
+def offline_environment(environment):
+    """Do not inherit online hooks/ABI settings into prelinked policy runs."""
+    return {key: value for key, value in environment.items()
+            if not key.startswith('ODA_ONLINE_') and key not in
+            ('LD_PRELOAD', 'ODA_ENTRY_CONTEXT_DIR')}
 
 
 def experiment(output, budget, repo=None, commit=None, names=None, harness='harness.c',
@@ -190,13 +207,15 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                min_hits=2, max_requests=None, state_aware_klee=None, symbolic_expression=None,
                stub=False, stress_demo=False, complex_demo=False, typed=False,
                compiled_c=False, harness_source=None, source_cflags=None, generic_config=None,
-               focus_candidate=None, outermost_only=False):
+               focus_candidate=None, outermost_only=False, offline_rounds=0,
+               direct_link_offline=False, checkpoint_entry=False, live_entry_summary=False,
+               coverage_feedback=True):
     if output.exists():
         raise ValueError('Use a new output directory')
-    if max_requests is None:
+    if max_requests is None and not direct_link_offline:
         max_requests = 4 if typed else 1
-    if not 1 <= max_requests <= 64:
-        raise ValueError('max_requests must be between 1 and 64')
+    if max_requests is not None and (max_requests < 1 or (not direct_link_offline and max_requests > 64)):
+        raise ValueError('max_requests must be positive (at most 64 for runtime hooks)')
     if symbolic_expression is None:
         symbolic_expression = bool(state_aware_klee) and not stub and not typed
     if typed and (stub or symbolic_expression or not state_aware_klee):
@@ -205,6 +224,15 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         raise ValueError('Typed stubs require --repo and --commit')
     if compiled_c and not typed:
         raise ValueError('Compiled C stubs require --typed-stub')
+    if offline_rounds and (not typed or not compiled_c or not state_aware_klee or
+                           not 1 <= offline_rounds <= 3):
+        raise ValueError('Offline rounds require compiled-C typed stubs, patched KLEE, and 1..3 rounds')
+    if direct_link_offline and (not offline_rounds or generic_config is not None):
+        raise ValueError('Direct-link mode requires offline rounds without generic ABI')
+    if checkpoint_entry and not direct_link_offline:
+        raise ValueError('Entry checkpoints require direct-link offline mode')
+    if live_entry_summary and not checkpoint_entry:
+        raise ValueError('Live entry generation requires entry checkpoints')
     if generic_config is not None:
         generic_config = configuration(generic_config)
         if not compiled_c or not typed or not state_aware_klee:
@@ -244,12 +272,16 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
     shared_changes = ['header:' + name for name in modified_files if Path(name).suffix in ('.h', '.inc')]
     clang = os.environ.get('ODA_CLANG', 'clang-13')
     klee_root = Path(os.environ.get('ODA_KLEE_ROOT', '/snap/klee/current/usr/local'))
+    if direct_link_offline:
+        from examples.online_summary.predicate_relations import require_z3
+        require_z3()
     functions, candidates = discover(source, [name for name in names if name != harness],
                                      target_file + '::' + target, changes, clang,
                                      shared_changes, modified_files, stub, typed,
                                      [*cflags, *['-I' + str(source / Path(name).parent) for name in names]],
                                      compiled_c, source_cflags, generic_config,
-                                     outermost_only=outermost_only)
+                                     outermost_only=outermost_only,
+                                     direct_link=direct_link_offline)
     direct_keys = set(next(function for function in functions
                            if function['key'] == target_file + '::' + target)['edges'])
     eligible_keys = {candidate['key'] for candidate in candidates}
@@ -259,12 +291,14 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
             raise ValueError('Focused candidate is not eligible: ' + focus_candidate)
         candidates = focused
         candidates[0]['id'] = 0
+    elif direct_link_offline and max_requests is not None:
+        candidates = candidates[:max_requests]
     changed_target = next(function for function in functions if function['key'] == target_file + '::' + target)
     if not changed_target['changed']:
         raise ValueError('Target function has no changed lines')
     if not candidates and not typed:
         raise ValueError('No supported internal dependency candidates')
-    if len(candidates) > 64:
+    if len(candidates) > 64 and not direct_link_offline:
         raise ValueError('The bounded runtime hook supports at most 64 candidates')
     measurement_gate = bool(harness_source is not None and
         'int oda_harness_measure_active = 0;' in Path(harness_source).read_text(encoding='utf-8'))
@@ -281,6 +315,8 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
             reason = ('selected' if function['key'] in selected else
                       'excluded by focus' if focus_candidate is not None and
                       function['key'] in eligible_keys else
+                      'candidate cap' if direct_link_offline and
+                      function['key'] in eligible_keys else
                       'modified dependency subtree' if function['protected'] else
                       'changed file' if generic_config is None and function['file'] in modified_files else
                       'no relevant changed-target data/control flow' if not function['relevant_reasons'] else
@@ -290,10 +326,22 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                       function.get('generic_abi_rejection', 'unsupported typed ABI'))
             selection_audit.append(dict(key=function['key'], signature=function['signature'],
                                         reason=reason,
-                                        **({'summary_mode': selected[function['key']]['summary_mode'],
-                                            'unbound_state': selected[function['key']]['unbound_state']}
+                                        **({'summary_mode': selected[function['key']].get(
+                                                'summary_mode', 'direct_link_provisional'),
+                                            **({'effect_verification': 'unverified'}
+                                               if direct_link_offline else
+                                               {'unbound_state': selected[function['key']].get(
+                                                   'unbound_state', [])})}
                                            if function['key'] in selected else {})))
         save(output / 'selection-audit.json', selection_audit)
+    if direct_link_offline:
+        save(output / 'dependency-inventory.json', dict(
+            scope='direct_target_callees' if outermost_only else 'all_reachable_repository_dependencies',
+            candidate_cap=max_requests, focus_candidate=focus_candidate,
+            candidates=[c['key'] for c in candidates], functions=selection_audit,
+            unresolved_calls=[dict(caller=f['key'], callee=name,
+                reason='No definition resolved in the compiler source inventory; not replaced')
+                for f in functions if f['reachable'] for name in f['external_calls']]))
     target_lines = (source / target_file).read_text(encoding='utf-8').splitlines()
     predicate = '\n'.join(f'{line}: {target_lines[line - 1]}' for line in sorted(changes[target_file])
                           if 0 < line <= len(target_lines))
@@ -321,6 +369,26 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         if stub:
             candidate['proof_cflags'] = list(cflags)
     save(output / 'site-inventory.json', candidates)
+    if direct_link_offline:
+        from examples.online_summary.direct_link import run_direct
+        build = compile_experiment(source, output, names, harness, [], clang, klee_root,
+                                   cflags, ldflags, bool(state_aware_klee),
+                                   symbolic_expression, stub, typed, compiled_c, source_cflags,
+                                   direct_link=True)
+        environment = offline_environment(os.environ)
+        snap_libraries = klee_root.parent / 'lib/x86_64-linux-gnu'
+        if snap_libraries.is_dir():
+            environment['LD_LIBRARY_PATH'] = str(snap_libraries) + (
+                os.pathsep + environment['LD_LIBRARY_PATH']
+                if environment.get('LD_LIBRARY_PATH') else '')
+        return run_direct(source, output, build, candidates, names, harness, target,
+                          changed_target, changes, commit, budget, offline_rounds,
+                          str(state_aware_klee), clang, klee_root, cflags,
+                          source_cflags, environment, selection_audit, ldflags,
+                          checkpoint_entry=checkpoint_entry, live_entry_summary=live_entry_summary,
+                          coverage_feedback=coverage_feedback,
+                          dependency_scope=('direct_target_callees' if outermost_only else
+                                            'all_reachable_repository_dependencies'))
     build = compile_experiment(source, output, names, harness, candidates, clang, klee_root,
                                cflags, ldflags, bool(state_aware_klee), symbolic_expression,
                                stub, typed, compiled_c, source_cflags)
@@ -331,7 +399,8 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         previous = environment.get('LD_LIBRARY_PATH')
         environment['LD_LIBRARY_PATH'] = str(snap_libraries) + (os.pathsep + previous if previous else '')
     klee = str(state_aware_klee) if state_aware_klee else os.environ.get('ODA_KLEE_BIN', str(klee_root / 'bin/klee'))
-    baseline = execute_klee(output, build, 'baseline', budget, klee, environment)
+    baseline = (None if offline_rounds else
+                execute_klee(output, build, 'baseline', budget, klee, environment))
     site_request_cap = (max_requests if len(candidates) <= 1 else
                         max(1, (max_requests + 1) // 2))
     policy_environment = dict(environment, LD_PRELOAD=str(build / 'dynamic_hook.so'),
@@ -363,14 +432,25 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
     if state_aware_klee:
         policy_environment['ODA_ONLINE_CONTEXT'] = str(output / 'live-context.txt')
         policy_environment['ODA_ONLINE_CONTEXT_TRACE'] = str(output / 'live-context-trace.txt')
-    policy = execute_klee(output, build, 'policy', budget, klee, policy_environment)
+    offline = (run_offline(output, build, budget, klee, policy_environment, offline_rounds,
+                           EXAMPLE / 'typed_request.py') if offline_rounds else None)
+    policy = offline['policy'] if offline else execute_klee(
+        output, build, 'policy', budget, klee, policy_environment)
+    if baseline is None:
+        baseline = execute_klee(output, build, 'baseline', budget, klee, environment)
+    policy_group = offline['policy_group'] if offline else 'policy'
     trace_path = output / 'selection-trace.jsonl'
     trace = [json.loads(line) for line in trace_path.read_text(encoding='utf-8').splitlines()] if trace_path.exists() else []
-    events = [json.loads(path.read_text(encoding='utf-8')) for path in sorted((output / 'events').glob('*.json'))]
-    requests = [row['site'] for row in trace if row['decision'] == 'request']
+    events = ([json.loads(path.read_text(encoding='utf-8'))
+               for path in sorted((output / 'events').glob('site-*.json'))]
+              if offline else
+              [json.loads(path.read_text(encoding='utf-8'))
+               for path in sorted((output / 'events').glob('*.json'))])
+    requests = ([row['site'] for row in trace if row['decision'] == 'offline_prepared']
+                if offline else [row['site'] for row in trace if row['decision'] == 'request'])
     adopted = [row['site'] for row in trace if row['decision'] == 'adopted']
     policy_bitcode = str(build / 'policy.bc')
-    stderr = (output / 'klee/policy.stderr').read_text(encoding='utf-8')
+    stderr = (output / 'klee' / (policy_group + '.stderr')).read_text(encoding='utf-8')
     loader_rejected = []
     if compiled_c:
         adopted, loader_rejected = loaded_compiled_sites(events, stderr)
@@ -387,7 +467,14 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                          'oda_online_mask_state' if state_aware_klee else
                          'oda_online_mask')
         expected_hook_seen = 'calling external: ' + expected_hook + '(' in stderr
-    if requests:
+    if offline:
+        if (not set(requests) <= set(offline['seed_sites']) or
+                any(event.get('offline_seed') and event.get('context') for event in events) or
+                any(row['decision'] in ('request', 'offline_capture', 'offline_fallback')
+                    for row in trace) or
+                (requests and not expected_hook_seen)):
+            raise RuntimeError('Offline prepared KLEE run lacks selection evidence')
+    elif requests:
         if (len(events) != len(requests) or {event['site'] for event in events} != set(requests)
                 or any(not policy['started'] <= event['trigger_time'] <= policy['finished']
                        or policy_bitcode not in event['parent_argv'] for event in events)
@@ -404,12 +491,16 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
             raise RuntimeError('Runtime KLEE selection lacks request evidence; inspect trace and stderr')
     elif events:
         raise RuntimeError('Model event exists without a runtime selection trace')
+    final_stub_uses = sum(row['decision'] == 'stub_used' and
+                          (not offline or policy['started'] <= row['time'] <= policy['finished'])
+                          for row in trace)
     runner = Runner(output)
     runner.state = dict(config=default_config(dict(target=target, replay_timeout=3)),
                         target_key=changed_target['key'], functions=[changed_target], changes=changes)
     groups = {}
     for label, execution in (('baseline', baseline), ('policy', policy)):
-        tests = runner.tests(dict(directory=str(output / 'klee' / label)))
+        tests = runner.tests(dict(directory=str(output / 'klee' /
+                                                (policy_group if label == 'policy' else label))))
         replay = runner.replay(build / 'native', tests, label, require_marker=not typed) if tests else []
         if not typed and any(not row['valid'] for row in replay):
             raise RuntimeError(label + ' real native replay failed')
@@ -422,10 +513,16 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         groups[label] = dict(klee=execution, real_replays=valid_replays,
                              invalid_replays=len(replay) - valid_replays,
                              replay_seconds=replay_seconds,
-                             total_charged_seconds=execution['seconds'] + replay_seconds,
+                             total_charged_seconds=(offline['klee_seconds'] +
+                                                    offline['model_seconds'] + replay_seconds
+                                                    if offline and label == 'policy' else
+                                                    execution['seconds'] + replay_seconds),
                              coverage=runner.coverage(build / 'native', label) if valid_replays else None,
                              censored=bool(execution['budget_exhausted'] or execution['exit_code']
-                                           or execution['errors'] or not valid_replays),
+                                           or execution['errors'] or not valid_replays or
+                                           (offline and label == 'policy' and any(
+                                               row.get('klee', {}).get('budget_exhausted')
+                                               for row in offline['iterations']))),
                              termination=('budget_exhausted' if execution['budget_exhausted'] else
                                           'klee_error' if execution['exit_code'] or execution['errors'] else
                                           'no_valid_replays' if not valid_replays else 'completed'))
@@ -441,7 +538,7 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
         status = 'partial'
     elif typed:
         status = ('no_candidate' if not candidates else
-                  'provisional' if adopted and any(row['decision'] == 'stub_used' for row in trace) else
+                  'provisional' if adopted and final_stub_uses else
                   'adopted_unused' if adopted else 'fallback' if requests else 'no_selection')
     else:
         status = ('passed' if adopted and all(event['validated'] for event in events)
@@ -462,10 +559,10 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                                          reached_sites=sorted({row['site'] for row in trace}),
                                          requested_sites=requests, adopted_sites=adopted,
                                          loader_rejected_sites=loader_rejected,
-                                         stub_uses=sum(row['decision'] == 'stub_used' for row in trace)),
+                                         stub_uses=final_stub_uses),
                   events=events, groups=groups, coverage_comparison=compare_coverage(groups),
                   state_aware=bool(state_aware_klee), symbolic_expression=symbolic_expression,
-                  stub=stub, typed=typed, compiled_c=compiled_c,
+                  stub=stub, typed=typed, compiled_c=compiled_c, offline=offline,
                   limitations=[('generic ABI supports integer/void returns and single-level scalar or aggregate pointers; aggregate values, nested pointers and varargs remain unsupported'
                                 if generic_config is not None else
                                 'compiled-C typed mode supports parser, 32-bit scalar-output and bounded scalar-array ABIs; unsupported commits report no candidate'
@@ -493,7 +590,7 @@ def experiment(output, budget, repo=None, commit=None, names=None, harness='harn
                                 if stub else 'no symbolic-memory-effect summaries or arbitrary C function replacement')])
     report['workflow_diagnostics'] = workflow_diagnostics(
         selection_audit, candidates, trace, events, adopted, groups,
-        report['coverage_comparison'])
+        report['coverage_comparison'], offline)
     save(output / 'report.json', report)
     return report
 
@@ -518,11 +615,15 @@ if __name__ == '__main__':
     parser.add_argument('--stub', action='store_true')
     parser.add_argument('--typed-stub', action='store_true')
     parser.add_argument('--compiled-c', action='store_true')
+    parser.add_argument('--offline-rounds', type=int, default=0,
+                        help='capture call states, generate stubs between KLEE runs, then replay (1..3)')
     parser.add_argument('--abi-mode', choices=('generic', 'legacy'), default='legacy')
     parser.add_argument('--abi-config', type=Path)
     parser.add_argument('--stress-demo', action='store_true')
     parser.add_argument('--complex-demo', action='store_true')
     args = parser.parse_args()
+    parser.error('Historical online experiment CLI is disabled. Use run_offline.py; '
+                 'online mode requires a separately confirmed mode change.')
     if os.name == 'nt':
         parser.error('Run on Linux/WSL with Clang 13 and KLEE')
     if args.budget < 30:
@@ -542,6 +643,9 @@ if __name__ == '__main__':
         parser.error('--stub and --typed-stub are mutually exclusive')
     if args.compiled_c and not args.typed_stub:
         parser.error('--compiled-c requires --typed-stub')
+    if args.offline_rounds and (not 1 <= args.offline_rounds <= 3 or
+                                not args.typed_stub or not args.compiled_c):
+        parser.error('--offline-rounds requires --typed-stub --compiled-c and 1..3 rounds')
     if args.abi_config and args.abi_mode != 'generic':
         parser.error('--abi-config requires --abi-mode generic')
     try:
@@ -554,11 +658,23 @@ if __name__ == '__main__':
                             args.compiled_c,
                             generic_config=(configuration(json.loads(args.abi_config.read_text(encoding='utf-8'))
                                                           if args.abi_config else None)
-                                            if args.abi_mode == 'generic' else None))
+                                             if args.abi_mode == 'generic' else None),
+                             offline_rounds=args.offline_rounds)
     except Exception as exc:
         args.output.mkdir(parents=True, exist_ok=True)
         save(args.output / 'failure.json', dict(type=type(exc).__name__, reason=str(exc)))
         print(type(exc).__name__ + ': ' + str(exc), file=sys.stderr)
         raise SystemExit(1)
+    offline = result['offline']
     print(json.dumps(dict(status=result['status'], runtime_selection=result['runtime_selection'],
-                          coverage={name: row['coverage'] for name, row in result['groups'].items()}), indent=2))
+                           coverage={name: row['coverage'] for name, row in result['groups'].items()},
+                           offline=(dict(seed_sites=offline['seed_sites'],
+                                         iterations=[dict(number=row['number'],
+                                                          prepared_sites=row['prepared_sites'],
+                                                          loaded_sites=row.get('loaded_sites', []),
+                                                          errors=row.get('klee', {}).get('errors', []),
+                                                          failure=row.get('failure'))
+                                                     for row in offline['iterations']],
+                                         model_seconds=offline['model_seconds'],
+                                         klee_seconds=offline['klee_seconds'])
+                                    if offline else None)), indent=2))

@@ -1,0 +1,84 @@
+--- a/lib/Core/Executor.cpp
++++ b/lib/Core/Executor.cpp
+@@ -1726,6 +1726,9 @@
+ static llvm::cl::opt<std::string> OdaCheckpointDirectory(
+     "oda-checkpoint-dir", llvm::cl::init(""),
+     llvm::cl::desc("Directory for offline checkpoint round handshakes"));
++static llvm::cl::opt<bool> OdaCheckpointPauseAtEntry(
++    "oda-checkpoint-pause-at-entry", llvm::cl::init(false),
++    llvm::cl::desc("Pause at the first exported original entry before generating a summary"));
+ static llvm::cl::opt<unsigned> OdaCheckpointRoundSeconds(
+     "oda-checkpoint-round-seconds", llvm::cl::init(0),
+     llvm::cl::desc("Wall seconds per checkpointed KLEE round"));
+@@ -4079,6 +4082,8 @@
+         // update searchers when states were terminated early due to memory pressure
+         updateStates(nullptr);
+       }
++      if (odaEntryPauseRequested)
++        break;
+       if (!OdaCheckpointDirectory.empty() && roundBudgetSeconds &&
+           std::chrono::steady_clock::now() - roundStart >=
+               std::chrono::seconds(roundBudgetSeconds)) {
+@@ -4095,9 +4100,13 @@
+     for (auto *state : states)
+       if (state->odaCheckpointOrigin)
+         stale.push_back(state);
+-    for (auto *state : stale)
+-      terminateStateEarly(*state, "ODA checkpoint round boundary.",
+-                          StateTerminationType::Interrupted);
++    for (auto *state : stale) {
++      if (odaEntryPauseRequested)
++        terminateState(*state, StateTerminationType::SilentExit); // The saved pre-call state, not a probe KTest, is resumed.
++      else
++        terminateStateEarly(*state, "ODA checkpoint round boundary.",
++                            StateTerminationType::Interrupted);
++    }
+     updateStates(nullptr);
+ 
+     const unsigned completedRound = odaCheckpointRound + 1;
+@@ -4107,7 +4116,8 @@
+       std::ofstream status(ready + ".tmp", std::ios::trunc);
+       status << "checkpoints=" << odaCheckpoints.size() << "\n"
+              << "prefix_states=" << states.size() << "\n"
+-             << "budget_exhausted=" << (roundTimedOut ? 1 : 0) << "\n";
++             << "budget_exhausted=" << (roundTimedOut ? 1 : 0) << "\n"
++             << "entry_paused=" << (odaEntryPauseRequested ? 1 : 0) << "\n";
+     }
+     if (std::rename((ready + ".tmp").c_str(), ready.c_str()))
+       klee_error("cannot publish ODA checkpoint status");
+@@ -4129,6 +4139,7 @@
+     }
+     if (haltExecution || nextBitcode == "STOP" || nextBitcode.empty())
+       break;
++    odaEntryPauseRequested = false;
+     odaReplacementBitcode = nextBitcode;
+     ++odaCheckpointRound;
+     for (auto *snapshot : odaCheckpoints) {
+@@ -4466,6 +4477,7 @@
+     std::ostringstream context;
+     context << "export_sequence: " << sequence << '\n'
+             << "state_id: " << state.getID() << '\n'
++            << "checkpoint_origin: " << state.odaCheckpointOrigin << '\n'
+             << "generic_abi_version: 1\ninput_binding: generic_arguments\n"
+             << "call_site: " << target->info->file << ':' << target->info->line << '\n'
+             << "argument_count: " << arguments.size() - 2 << '\n';
+@@ -4697,6 +4709,9 @@
+         }
+       }
+     }
++    if (entryProbe && OdaCheckpointPauseAtEntry && !odaCheckpointRound &&
++        state.odaCheckpointOrigin && written)
++      odaEntryPauseRequested = true;
+     bindLocal(target, state, ConstantExpr::create(complete && written ? sequence : 0, Expr::Int64));
+     return;
+   }
+--- a/lib/Core/Executor.h
++++ b/lib/Core/Executor.h
+@@ -133,6 +133,7 @@
+   /// In-memory states captured immediately before a replaceable dependency call.
+   std::vector<ExecutionState *> odaCheckpoints;
+   unsigned odaCheckpointRound = 0;
++  bool odaEntryPauseRequested = false;
+   std::string odaReplacementBitcode;
+   std::vector<llvm::GlobalVariable *> odaCheckpointGlobals;
+   std::set<unsigned> odaCheckpointLoadFailures;

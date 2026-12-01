@@ -1,6 +1,7 @@
-"""Build a commit-bound online experiment from repository build evidence."""
+"""Build a commit-bound offline experiment from repository build evidence."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,52 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness_auto import HarnessBuilder, verify_generation
 from oda_commit import changed_lines, extract_functions, load, save
 from examples.online_summary.run_dynamic import experiment
+
+
+def offline_execution_mode(args):
+    """Validate public entrypoints before repository, model or KLEE access."""
+    if getattr(args, 'live_entry_summary', False) is not False:
+        raise ValueError('Online summary generation is disabled. Use the offline workflow; '
+                         'a mode change requires explicit user confirmation.')
+    if getattr(args, 'offline_checkpoint_entry', False) is not False:
+        raise ValueError('Live checkpoint replacement is disabled in the offline workflow. '
+                         'Repair between terminated KLEE runs and restart with prelinked bitcode.')
+    if getattr(args, 'offline_direct_link', True) is not True:
+        raise ValueError('Offline experiments require offline_direct_link=true; no online fallback.')
+    rounds = getattr(args, 'offline_rounds', 3)
+    if type(rounds) is not int or not 1 <= rounds <= 3:
+        raise ValueError('Offline experiments require 1..3 offline_rounds.')
+    if getattr(args, 'abi_config', None):
+        raise ValueError('Offline direct linking does not use online --abi-config.')
+    return dict(protocol_version='offline-direct-c-guard-fallback-ktest-v8',
+                dependency_scope='all_reachable_repository_dependencies',
+                candidate_cap=getattr(args,'max_requests',None),
+                focus_candidate=getattr(args,'focus_candidate',None),
+                summary_generation='before_each_policy_process',
+                summary_representation='llm_generated_same_signature_c',
+                summary_domain='guarded_original_fallback',
+                direction_modeling='prefix_conditioned_cases_with_post_ktest_evidence',
+                unmodeled_inputs='original_body',
+                summary_verification='after_policy_exit_on_generated_ktests',
+                pre_generation_witness='disabled', baseline_ktest_required=False,
+                preflight='c_body_format_and_original_translation_unit_compilation',
+                branch_coverage_feedback=not getattr(args,'no_branch_coverage_feedback',False),
+                entry_context='independent_preflight_probe',
+                policy_execution='new_process_per_round',
+                live_entry_summary=False, checkpoint_entry=False,
+                dynamic_summary_loading=False, offline_rounds=rounds,
+                coverage='original_program_replay')
+
+
+def offline_tool_version():
+    root = Path(__file__).resolve().parents[2]
+    names = ['run_offline.py', 'harness_auto.py', 'oda_commit.py']
+    for directory, pattern in [('examples/online_summary', '*.py'),
+                               ('llm_integration', '*.py'), ('include', '*.h')]:
+        names += sorted(path.relative_to(root).as_posix() for path in (root/directory).glob(pattern))
+    hashes = {name: hashlib.sha256((root/name).read_bytes()).hexdigest() for name in names}
+    return dict(files_sha256=hashes, fingerprint=hashlib.sha256(
+        json.dumps(hashes, sort_keys=True).encode()).hexdigest())
 
 
 def compilation_entries(database):
@@ -262,9 +309,29 @@ def changed_targets(repository, commit, entries):
 
 
 def run(args):
+    execution_mode = offline_execution_mode(args)
+    tool_version = offline_tool_version()
+    print('[mode] ' + json.dumps(execution_mode, sort_keys=True) +
+          ' tool_fingerprint=' + tool_version['fingerprint'], file=sys.stderr, flush=True)
     from examples.online_summary.generic_abi import configuration, require_runtime
     generic_config = None
-    if getattr(args, 'abi_mode', 'generic') == 'generic':
+    direct_link_offline = True
+    checkpoint_entry = bool(getattr(args, 'offline_checkpoint_entry', False))
+    live_entry_summary = bool(getattr(args, 'live_entry_summary', False))
+    if live_entry_summary and not checkpoint_entry:
+        raise ValueError('--live-entry-summary requires --offline-checkpoint-entry')
+    if checkpoint_entry and not direct_link_offline:
+        raise ValueError('--offline-checkpoint-entry requires --offline-direct-link')
+    if checkpoint_entry:
+        from examples.online_summary.checkpoint import CheckpointKleeRun
+        CheckpointKleeRun.require_runtime(args.klee, live_entry=live_entry_summary)
+    if direct_link_offline and not getattr(args, 'offline_rounds', 3):
+        raise ValueError('--offline-direct-link requires --offline-rounds')
+    if direct_link_offline and getattr(args, 'abi_config', None):
+        raise ValueError('--offline-direct-link does not use --abi-config')
+    if direct_link_offline:
+        generic_config = None
+    elif getattr(args, 'abi_mode', 'generic') == 'generic':
         config_path = getattr(args, 'abi_config', None)
         generic_config = configuration(json.loads(config_path.read_text(encoding='utf-8'))
                                        if config_path else None)
@@ -280,8 +347,12 @@ def run(args):
     if head != commit:
         raise ValueError('The compile database source checkout must be at the requested commit')
     if (output.exists() or output.with_name(output.name + '.harness').exists() or
-            output.with_name(output.name + '.auto-manifest.json').exists()):
+            output.with_name(output.name + '.auto-manifest.json').exists() or
+            output.with_name(output.name + '.execution-mode.json').exists()):
         raise ValueError('Use a fresh output and harness evidence directory')
+    save(output.with_name(output.name + '.execution-mode.json'),
+         dict(execution_mode=execution_mode, tool_version=tool_version, commit=commit,
+              output=str(output), budget_seconds=args.budget))
     entries = compilation_entries(args.compile_commands)
     target_file, target = args.target_file, args.target
     if not target_file or not target:
@@ -294,6 +365,13 @@ def run(args):
                                             entry_symbol=target, include_entry_constructors=True)
     if target_file not in sources:
         raise ValueError('The target translation unit must be in --sources')
+    runtime_effects = (direct_link_offline and
+        {'src/util/alloc.c', 'src/util/errors.c'}.issubset(sources) and
+        'git_error_set' in (repository / target_file).read_text(encoding='utf-8'))
+    if runtime_effects and not {'src/util/runtime.c',
+                                'src/util/allocators/stdalloc.c'}.issubset(sources):
+        raise ValueError('Direct-link TLS effects require runtime.c and stdalloc.c '
+                         'in --sources for real allocator/error initialization')
     harness_output = output.with_name(output.name + '.harness')
     harness_name = 'oda_generated_harness.c'
     manifest = output.with_name(output.name + '.auto-manifest.json')
@@ -324,13 +402,15 @@ def run(args):
         if (Path(old_config['repo']).resolve() != repository or old_config['commit'] != commit or
                 old_config['target_file'] != target_file or old_config['target'] != target or
                 old_config['sources'] != sources or old_config['ldflags'] != args.ldflag or
-                old_config['budget_seconds'] != args.budget or remapped != harness_source_flags):
+                old_config['budget_seconds'] > args.budget or remapped != harness_source_flags):
             raise ValueError('Validated harness does not match this commit, target or build')
         validation = load(previous / 'state.json')['validation']
         if required_lines and (set(required_lines) - set(validation['coverage']['changed_lines_covered'])):
             raise ValueError('Reused harness does not cover required changed lines')
         if require_zero_return and not validation.get('require_zero_return'):
             raise ValueError('Reused harness has no validated zero-return replay')
+        if runtime_effects and not load(previous / 'state.json')['options'].get('require_git_runtime_effects'):
+            raise ValueError('Reused harness did not validate allocator/TLS setup and observations')
         generation_seconds = record['seconds'] + time.monotonic() - started
         harness_evidence = previous
     else:
@@ -340,6 +420,8 @@ def run(args):
             harness_options['required_changed_lines'] = required_lines
         if require_zero_return:
             harness_options['require_zero_return'] = True
+        if runtime_effects:
+            harness_options['require_git_runtime_effects'] = True
         builder.prepare(manifest, {'harness_options': harness_options})
         while True:
             builder.generate()
@@ -347,7 +429,7 @@ def run(args):
             if result != 2:
                 break
         if result:
-            raise RuntimeError('Automatic harness validation failed; online KLEE was not started')
+            raise RuntimeError('Automatic harness validation failed; policy KLEE was not started')
         generated = builder.out / 'harness.c'
         validation = builder.state['validation']
         generation_seconds = builder.state['seconds']
@@ -365,9 +447,15 @@ def run(args):
                         online_flags, args.ldflag, state_aware_klee=args.klee,
                         max_requests=args.max_requests, typed=True, compiled_c=True,
                         harness_source=generated, source_cflags=online_source_flags,
-                        generic_config=generic_config,
-                        focus_candidate=getattr(args, 'focus_candidate', None),
-                        outermost_only=True)
+                         generic_config=generic_config,
+                         focus_candidate=getattr(args, 'focus_candidate', None),
+                         outermost_only=False,
+                          offline_rounds=execution_mode['offline_rounds'],
+                          direct_link_offline=direct_link_offline,
+                          checkpoint_entry=checkpoint_entry, live_entry_summary=live_entry_summary,
+                          coverage_feedback=execution_mode['branch_coverage_feedback'])
+    report['execution_mode'] = execution_mode
+    report['tool_version'] = tool_version
     report['automatic_harness'] = dict(evidence=str(harness_evidence), seconds=generation_seconds,
                                        manifest=str(manifest), validated=True,
                                        reused=bool(reused),
@@ -395,7 +483,7 @@ def run(args):
     return report
 
 
-if __name__ == '__main__':
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', required=True, type=Path)
     parser.add_argument('--commit', required=True)
@@ -410,22 +498,44 @@ if __name__ == '__main__':
     parser.add_argument('--harness-required-line', dest='harness_required_lines',
                         action='append', type=int, default=[])
     parser.add_argument('--harness-require-zero-return', action='store_true')
-    parser.add_argument('--max-requests', type=int, default=4)
+    parser.add_argument('--max-requests', type=int, default=None,
+                        help='Explicit candidate cap; default attempts all source-resolved dependencies within budget')
+    parser.add_argument('--offline-rounds', type=int, default=3,
+                        help='capture call states and regenerate between KLEE runs (1..3)')
+    parser.add_argument('--offline-direct-link', action='store_true', default=True,
+                        help='compile same-signature function bodies into policy bitcode before KLEE')
+    parser.add_argument('--offline-checkpoint-entry', action='store_true',
+                        help='disabled historical option; offline rounds restart KLEE')
+    parser.add_argument('--live-entry-summary', action='store_true',
+                        help='disabled historical option; online generation is rejected')
     parser.add_argument('--focus-candidate', help='Evaluate only this eligible dependency key')
+    parser.add_argument('--no-branch-coverage-feedback', action='store_true',
+                        help='B ablation: repair concrete mismatches without uncovered-branch feedback')
     parser.add_argument('--abi-mode', choices=('generic', 'legacy'), default='generic')
     parser.add_argument('--abi-config', type=Path)
     parser.add_argument('--validated-harness', type=Path)
     parser.add_argument('--klee', type=Path, default=Path(os.environ.get(
         'ODA_KLEE_BIN', '/tmp/oda-klee-build/bin/klee')))
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv=None, parser=None):
+    parser = parser or build_parser()
+    args = parser.parse_args(argv)
     if os.name == 'nt':
         parser.error('Run in Linux/WSL with Clang 13 and patched KLEE')
     if bool(args.target_file) != bool(args.target):
         parser.error('Supply both --target-file and --target, or neither')
     if args.budget < 60:
         parser.error('Budget must be at least 60 seconds')
+    if args.offline_rounds and not 1 <= args.offline_rounds <= 3:
+        parser.error('--offline-rounds must be between 1 and 3')
     try:
         print(json.dumps(run(args), indent=2))
     except Exception as exc:
         print(type(exc).__name__ + ': ' + str(exc), file=sys.stderr)
         raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

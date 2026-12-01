@@ -23,6 +23,7 @@ static unsigned program_last[64];
 static unsigned stub_attempted[64];
 static unsigned stub_lengths[64];
 static uint64_t stub_tokens[64][512];
+static unsigned offline_captured[64];
 
 static unsigned setting(const char *name, unsigned fallback, unsigned maximum)
 {
@@ -69,6 +70,34 @@ static void snapshot(unsigned site)
         fclose(input);
     if (output)
         fclose(output);
+}
+
+static int offline_capture(unsigned site)
+{
+    const char *directory = getenv("ODA_OFFLINE_CAPTURE_DIR");
+    const char *source = getenv("ODA_ONLINE_CONTEXT");
+    if (!directory || !source || offline_captured[site])
+        return 0;
+    char path[4096], buffer[4096];
+    int length = snprintf(path, sizeof(path), "%s/site-%u.txt", directory, site);
+    if (length <= 0 || length >= (int)sizeof(path))
+        return 0;
+    FILE *input = fopen(source, "rb");
+    FILE *output = input ? fopen(path, "wb") : NULL;
+    if (!output) {
+        if (input) fclose(input);
+        return 0;
+    }
+    size_t count;
+    int ok = 1;
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) != 0)
+        if (fwrite(buffer, 1, count, output) != count) { ok = 0; break; }
+    if (ferror(input)) ok = 0;
+    if (fclose(output) != 0) ok = 0;
+    fclose(input);
+    if (!ok) { unlink(path); return 0; }
+    offline_captured[site] = 1;
+    return 1;
 }
 
 static uint64_t mask_for_site(unsigned site)
@@ -370,6 +399,26 @@ unsigned oda_online_typed_stub_state(unsigned site, const char *input,
         return 0;
     }
     snapshot(site);
+    if (getenv("ODA_OFFLINE_CAPTURE_DIR")) {
+        if (requests >= setting("ODA_ONLINE_MAX_REQUESTS", 4, 64)) {
+            trace(site, "budget_skip");
+            return 0;
+        }
+        int captured = offline_capture(site);
+        if (captured) ++requests;
+        trace(site, captured ? "offline_capture" : "offline_capture_skip");
+        return 0;
+    }
+    const char *prepared = getenv("ODA_OFFLINE_PREPARED_DIR");
+    if (prepared) {
+        char path[4096];
+        int length = snprintf(path, sizeof(path), "%s/stub-%u.bc", prepared, site);
+        FILE *stream = length > 0 && length < (int)sizeof(path) ? fopen(path, "rb") : NULL;
+        int available = stream && fgetc(stream) != EOF;
+        if (stream) fclose(stream);
+        trace(site, available ? "offline_prepared" : "offline_fallback");
+        return available ? site + 1 : 0;
+    }
     if (requests >= setting("ODA_ONLINE_MAX_REQUESTS", 4, 64)) {
         trace(site, "budget_skip");
         return 0;

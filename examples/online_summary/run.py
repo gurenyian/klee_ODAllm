@@ -1,5 +1,6 @@
 """Run a bounded same-process KLEE/LLM trigger feasibility experiment on Linux."""
 import argparse
+import errno
 import json
 import os
 from pathlib import Path
@@ -68,33 +69,90 @@ def build(source, output, clang, klee_root):
     return build_dir
 
 
-def execute_klee(output, build_dir, group, budget, klee, environment):
+def execute_klee(output, build_dir, group, budget, klee, environment, bitcode_group=None,
+                 extra_args=(), record_test_times=False):
     destination = output / 'klee' / group
     destination.parent.mkdir(exist_ok=True)
     started = time.time()
+    monotonic_started = time.monotonic()
     arguments = [klee, '--libc=klee', '--external-calls=concrete',
-                 '--external-call-warnings=all',
+                 '--external-call-warnings=all', '--silent-klee-assume',
                  '--only-output-states-covering-new', '--max-time=' + str(budget) + 's',
                  '--max-memory=2000', '--max-solver-time=10s',
-                 '--max-tests=64', '--output-dir=' + str(destination),
-                 str(build_dir / (group + '.bc'))]
+                 '--max-tests=64', *extra_args, '--output-dir=' + str(destination),
+                 str(build_dir / ((bitcode_group or group) + '.bc'))]
+    # An explicit option overrides its default once; LLVM rejects duplicate
+    # singleton options such as --libc. The final command is retained verbatim.
+    overrides={arg.split('=',1)[0] for arg in extra_args if arg.startswith('--')}
+    if overrides:
+        default_count=len(arguments)-len(extra_args)-2
+        arguments=[arg for index,arg in enumerate(arguments)
+                   if index>=default_count or arg.split('=',1)[0] not in overrides]
     if environment.get('ODA_ONLINE_GENERIC_ABI') == '1':
         arguments.insert(1, '--oda-online-generic-abi')
-    try:
-        result = subprocess.run(arguments, env=environment, text=True, capture_output=True,
-                                timeout=budget + 10)
-        stdout, stderr, return_code = result.stdout, result.stderr, result.returncode
-        watchdog_timeout = False
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout.decode(errors='replace') if isinstance(exc.stdout, bytes) else exc.stdout or ''
-        stderr = exc.stderr.decode(errors='replace') if isinstance(exc.stderr, bytes) else exc.stderr or ''
-        return_code = -1
-        watchdog_timeout = True
+    if record_test_times:
+        seen = {}
+        trace_events, trace_offset, trace_pending = [], 0, ''
+        stdout_path = destination.parent / (group + '.stdout')
+        stderr_path = destination.parent / (group + '.stderr')
+        with stdout_path.open('w') as out, stderr_path.open('w') as err:
+            process = subprocess.Popen(arguments, env=environment, stdout=out, stderr=err)
+            watchdog_timeout = False
+            while True:
+                elapsed = time.monotonic() - monotonic_started
+                for path in destination.glob('*.ktest'):
+                    if path.name not in seen and path.stat().st_size > 0:
+                        seen[path.name] = elapsed
+                try:
+                    with stderr_path.open(errors='replace') as trace:
+                        trace.seek(trace_offset)
+                        chunk = trace.read()
+                        next_offset = trace.tell()
+                except OSError as exc:
+                    # WSL/DrvFS can briefly report ENODATA while KLEE appends.
+                    # Retry the same offset on the next poll; keep the watchdog.
+                    if exc.errno not in (errno.EAGAIN, getattr(errno, 'ENODATA', 61)):
+                        raise
+                else:
+                    trace_pending += chunk
+                    trace_offset = next_offset
+                lines = trace_pending.split('\n')
+                trace_pending = lines.pop()
+                trace_events.extend(dict(observed_seconds=elapsed, event=line)
+                    for line in lines if line.startswith('ODA_TRACE_STATE ') and
+                    (' target_enter ' in line or ' target_exit ' in line or ' scenario ' in line))
+                if process.poll() is not None: break
+                if elapsed > budget + 10:
+                    watchdog_timeout = True
+                    process.kill()
+                    process.wait()
+                else:
+                    time.sleep(0.1)
+            return_code = process.returncode
+        stdout, stderr = stdout_path.read_text(errors='replace'), stderr_path.read_text(errors='replace')
+        (destination.parent / (group + '.test-times.json')).write_text(json.dumps(dict(
+            clock='monotonic since launch', polling_interval_seconds=0.1,
+            tests=seen), indent=2))
+        (destination.parent / (group + '.trace-times.json')).write_text(json.dumps(dict(
+            clock='monotonic since process launch; log-observation upper bounds',
+            polling_interval_seconds=0.1, events=trace_events), indent=2))
+    else:
+        try:
+            result = subprocess.run(arguments, env=environment, text=True, capture_output=True,
+                                    timeout=budget + 10)
+            stdout, stderr, return_code = result.stdout, result.stderr, result.returncode
+            watchdog_timeout = False
+        except subprocess.TimeoutExpired as exc:
+            stdout = exc.stdout.decode(errors='replace') if isinstance(exc.stdout, bytes) else exc.stdout or ''
+            stderr = exc.stderr.decode(errors='replace') if isinstance(exc.stderr, bytes) else exc.stderr or ''
+            return_code = -1
+            watchdog_timeout = True
     finished = time.time()
     (destination.parent / (group + '.stdout')).write_text(stdout, encoding='utf-8')
     (destination.parent / (group + '.stderr')).write_text(stderr, encoding='utf-8')
     errors = sorted(path.name for path in destination.glob('*.err'))
-    return dict(started=started, finished=finished, seconds=finished - started,
+    return dict(started=started, finished=finished, seconds=time.monotonic() - monotonic_started,
+                wall_clock_seconds=finished-started, elapsed_clock='monotonic',
                 exit_code=return_code, errors=errors,
                 tests=len(list(destination.glob('*.ktest'))), command=arguments,
                 watchdog_timeout=watchdog_timeout,
@@ -176,6 +234,8 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--budget', type=int, default=90)
     args = parser.parse_args()
+    parser.error('Historical online experiment CLI is disabled. Use run_offline.py; '
+                 'online mode requires a separately confirmed mode change.')
     if os.name == 'nt':
         parser.error('Run on Linux/WSL with Clang 13 and KLEE')
     if args.budget < 30:

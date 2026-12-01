@@ -1,0 +1,31 @@
+def _request_worker(connection, model, prompt, token_budget=None):
+    try:
+        # Configs are picklable; do not share an HTTP connection pool after fork.
+        from llm_integration.llm_client import LLMConfig, OpenAICompatLLM
+        if isinstance(model, LLMConfig): model = OpenAICompatLLM(model)
+        if token_budget:
+            from llm_integration.token_budget import install_budget_hooks
+            install_budget_hooks(model._client._client, token_budget)
+        # Request JSON-object transport in this isolated worker. Local parsing
+        # and schema checks remain mandatory; this is not a strict-schema proof.
+        os.environ['ODA_LLM_JSON']='1'
+        transport=dict(requested='json_object',fallback=False)
+        try:
+            response = model.generate(prompt, system='Follow the supplied generation request. Return one valid JSON object only.')
+        except Exception as exc:
+            message=str(exc).lower()
+            # Only an explicit format-capability rejection permits fallback;
+            # authentication, balance and network failures are not retried here.
+            if ('response_format' not in message or
+                    not any(word in message for word in ('unsupported','not support','unknown parameter'))):
+                raise
+            os.environ['ODA_LLM_JSON']='0'
+            transport.update(fallback=True,reason='Provider explicitly rejected response_format capability')
+            response=model.generate(prompt,system='Return one valid JSON object only; no Markdown.')
+        if getattr(model, '_chat_actual_parameters', None):
+            transport['actual_chat_parameters']=model._chat_actual_parameters
+        connection.send(('ok',response,transport))
+    except Exception as exc:
+        connection.send(('error',type(exc).__name__+': '+str(exc)[-1200:]))
+    finally:
+        connection.close()

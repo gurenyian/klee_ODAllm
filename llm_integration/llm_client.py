@@ -40,6 +40,12 @@ class LLMConfig:
     max_tokens: int = 2000
     retries: int = 2
     timeout_s: float = 30.0
+    proxy_url: str = ""
+    chat_token_parameter: str = "max_tokens"
+
+    def __post_init__(self):
+        if self.chat_token_parameter not in {"max_tokens", "max_completion_tokens"}:
+            raise ValueError("Unsupported chat token parameter")
 
 
 def _load_local_config() -> dict:
@@ -56,6 +62,7 @@ def _load_local_config() -> dict:
             "api_key": extract("ODA_LLM_API_KEY"),
             "model": extract("ODA_LLM_MODEL"),
             "base_url": extract("ODA_LLM_BASE_URL"),
+            "proxy_url": extract("ODA_LLM_PROXY"),
             "temperature": extract("ODA_LLM_TEMPERATURE"),
             "max_tokens": extract("ODA_LLM_MAX_TOKENS"),
             "retries": extract("ODA_LLM_RETRIES"),
@@ -69,6 +76,7 @@ def _load_local_config() -> dict:
             "api_key": getattr(local_llm_config, "ODA_LLM_API_KEY", ""),
             "model": getattr(local_llm_config, "ODA_LLM_MODEL", ""),
             "base_url": getattr(local_llm_config, "ODA_LLM_BASE_URL", ""),
+            "proxy_url": getattr(local_llm_config, "ODA_LLM_PROXY", ""),
             "temperature": getattr(local_llm_config, "ODA_LLM_TEMPERATURE", ""),
             "max_tokens": getattr(local_llm_config, "ODA_LLM_MAX_TOKENS", ""),
             "retries": getattr(local_llm_config, "ODA_LLM_RETRIES", ""),
@@ -108,6 +116,10 @@ def load_llm_config_from_env() -> LLMConfig:
     base_url = os.environ.get("ODA_LLM_BASE_URL", "").strip()
     if not base_url:
         base_url = str(local_cfg.get("base_url", "")).strip()
+
+    proxy_url = os.environ.get("ODA_LLM_PROXY", "").strip()
+    if not proxy_url:
+        proxy_url = str(local_cfg.get("proxy_url", "")).strip()
 
     if not api_key:
         raise ValueError("Missing env: ODA_LLM_API_KEY (or OPENAI_API_KEY)")
@@ -155,10 +167,12 @@ def load_llm_config_from_env() -> LLMConfig:
         api_key=str(api_key),
         model=str(model),
         base_url=base_url,
+        proxy_url=proxy_url,
         temperature=temperature,
         max_tokens=max_tokens,
         retries=retries,
         timeout_s=timeout,
+        chat_token_parameter=os.environ.get("ODA_LLM_CHAT_TOKEN_PARAMETER", "max_tokens"),
     )
 
 
@@ -214,11 +228,14 @@ class OpenAICompatLLM:
         else:
             self._enable_responses = "deepseek" not in base_url_lower
 
-        # 使用独立环境变量，避免污染全局配置
+        client_kwargs: Dict[str, Any] = {"api_key": cfg.api_key}
         if cfg.base_url:
-            self._client = OpenAI(api_key=cfg.api_key, base_url=cfg.base_url)
-        else:
-            self._client = OpenAI(api_key=cfg.api_key)
+            client_kwargs["base_url"] = cfg.base_url
+        if cfg.proxy_url:
+            from openai import DefaultHttpxClient  # type: ignore
+
+            client_kwargs["http_client"] = DefaultHttpxClient(proxy=cfg.proxy_url)
+        self._client = OpenAI(**client_kwargs)
 
         self._cfg = cfg
 
@@ -358,18 +375,50 @@ class OpenAICompatLLM:
                 {"role": "user", "content": prompt},
             ],
             "temperature": self._cfg.temperature,
-            "max_tokens": self._cfg.max_tokens,
+            getattr(self, '_chat_token_parameter', self._cfg.chat_token_parameter): self._cfg.max_tokens,
             "timeout": self._cfg.timeout_s,
         }
         if force_json:
             kwargs["response_format"] = {"type": "json_object"}
-
-        resp = self._client.chat.completions.create(
-            **kwargs,
-        )
+        if getattr(self, '_chat_default_temperature', False):
+            kwargs.pop('temperature')
+        for adaptation in range(3):
+            try:
+                resp = self._client.chat.completions.create(**kwargs)
+                break
+            except Exception as exc:
+                message = str(exc).lower()
+                if getattr(exc, 'status_code', None) != 400 or adaptation==2:
+                    raise
+                if ('max_tokens' in kwargs and 'unsupported parameter' in message and
+                        "'max_tokens'" in message and "'max_completion_tokens'" in message):
+                    # Only the server-declared spelling changes; prompt and
+                    # numeric budget remain unchanged.
+                    self._chat_token_parameter = 'max_completion_tokens'
+                    kwargs['max_completion_tokens'] = kwargs.pop('max_tokens')
+                elif ('temperature' in kwargs and "'temperature'" in message and
+                      'unsupported value' in message and 'only the default (1)' in message):
+                    self._chat_default_temperature = True
+                    kwargs.pop('temperature')
+                else:
+                    raise
+        self._chat_actual_parameters = dict(
+            token_parameter=getattr(self, '_chat_token_parameter', self._cfg.chat_token_parameter),
+            token_limit=self._cfg.max_tokens,
+            temperature=1 if getattr(self, '_chat_default_temperature', False) else self._cfg.temperature,
+            temperature_source='server_required_default' if getattr(self, '_chat_default_temperature', False) else 'configuration')
         content = self._extract_chat_content(resp)
         if not content.strip():
-            raise ValueError("LLM response content is empty")
+            choices = getattr(resp, 'choices', None) or []
+            usage = getattr(resp, 'usage', None)
+            token_details = getattr(usage, 'completion_tokens_details', None)
+            metadata = dict(
+                finish_reason=getattr(choices[0], 'finish_reason', None) if choices else None,
+                prompt_tokens=getattr(usage, 'prompt_tokens', None),
+                completion_tokens=getattr(usage, 'completion_tokens', None),
+                reasoning_tokens=getattr(token_details, 'reasoning_tokens', None))
+            raise ValueError("LLM response content is empty; response_metadata=" +
+                             json.dumps(metadata, ensure_ascii=True))
         return content
 
     def _request_responses(self, prompt: str, system_msg: str, force_json: bool) -> str:
@@ -384,7 +433,7 @@ class OpenAICompatLLM:
             "timeout": self._cfg.timeout_s,
         }
         if force_json:
-            kwargs["response_format"] = {"type": "json_object"}
+            kwargs["text"] = {"format": {"type": "json_object"}}
         resp = self._client.responses.create(**kwargs)
         content = self._extract_responses_content(resp)
         if not content.strip():

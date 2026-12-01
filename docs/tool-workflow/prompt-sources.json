@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "kind": "current source snapshots after removal of pre-generation baseline witness; no new model requests",
+  "sources": [
+    {
+      "file": "harness_auto.py",
+      "function": "HarnessBuilder.generate",
+      "first_line": 626,
+      "last_line": 843,
+      "source_sha256": "65a42877e68af78966ed22d21d688fd06594282f4ef1a774cc3526f3a0877e7b",
+      "snapshot": "prompts/01-harness-generate.py.txt",
+      "excerpt_sha256": "a1daf1995221dc10e4b81f4d1d308eb3dc7aa07e71343a367d035baf6cdc5336"
+    },
+    {
+      "file": "examples/online_summary/direct_link.py",
+      "function": "generate",
+      "first_line": 374,
+      "last_line": 796,
+      "source_sha256": "0eea737273fc6a3f27aca78d37e6cdc2eb86706f80c2d4f00c66228e11ab57a0",
+      "snapshot": "prompts/02-summary-and-witness-generate.py.txt",
+      "excerpt_sha256": "1d3d802a7cf5094a621b873a5c4ce572713838886d2533653abf64328af78255"
+    },
+    {
+      "file": "examples/online_summary/direct_link.py",
+      "function": "parse_generated_body",
+      "first_line": 195,
+      "last_line": 307,
+      "source_sha256": "0eea737273fc6a3f27aca78d37e6cdc2eb86706f80c2d4f00c66228e11ab57a0",
+      "snapshot": "prompts/03-summary-json-to-c.py.txt",
+      "excerpt_sha256": "1fe1c33f884e6861f04abb2cac371097f5aa89754b048823e56b0abace3d0b70"
+    },
+    {
+      "file": "examples/online_summary/structured_relations.py",
+      "function": "_request_worker",
+      "first_line": 28,
+      "last_line": 58,
+      "source_sha256": "071b793bf44a438f4fc7ca7a9c42e5211b06ecfcd2355f626fae93d9bfdfe825",
+      "snapshot": "prompts/04-summary-request-system.py.txt",
+      "excerpt_sha256": "79dff986a4a00c9bd7f32f558ef12fb8545549652eff71e30b15aff547098a18"
+    },
+    {
+      "file": "llm_integration/llm_client.py",
+      "function": "OpenAICompatLLM._request_chat",
+      "first_line": 370,
+      "last_line": 422,
+      "source_sha256": "e9d358bd40bf0fa0e7b28daa44bdf16d091aa168d069d6b2dc4fa9f10d0b0aa9",
+      "snapshot": "prompts/05-summary-api-parameters.py.txt",
+      "excerpt_sha256": "880819bae0f7afbf8347550c814062982e299b668e32fd37bfb244f0cdc79f50"
+    }
+  ]
+}

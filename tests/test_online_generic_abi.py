@@ -414,7 +414,8 @@ int decode(int mode) { return helper(mode); }
 
 @unittest.skipUnless(shutil.which('clang-13') and KLEE.exists(), 'Patched KLEE and LLVM required')
 class LiveGenericTests(unittest.TestCase):
-    def run_case(self, void=False, limit=False, reject=False, null=False, conditional=False):
+    def run_case(self, void=False, limit=False, reject=False, null=False, conditional=False,
+                 offline_rounds=0, offline_repair=False, offline_runtime_repair=False):
         source, stub, harness = SOURCE, STUB, HARNESS
         if void:
             source = source.replace('long long adjust(', 'void adjust(').replace(
@@ -441,7 +442,12 @@ class LiveGenericTests(unittest.TestCase):
             def do_POST(self):
                 request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 self.server.prompts.append(request['messages'][-1]['content'])
-                payload = json.dumps({'choices': [{'message': {'content': stub}}]}).encode()
+                answer = ('int adjust(void) { return 0; }' if offline_repair and
+                          len(self.server.prompts) <= 2 else
+                          stub.replace('    return 4294967296LL + *first;',
+                                       '    *(first + 1000000) = 9;\n    return 4294967296LL + *first;')
+                          if offline_runtime_repair and len(self.server.prompts) == 1 else stub)
+                payload = json.dumps({'choices': [{'message': {'content': answer}}]}).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
@@ -473,9 +479,10 @@ class LiveGenericTests(unittest.TestCase):
             try:
                 with patch.dict(os.environ, environment):
                     report = experiment(root / 'run', 20, str(repo), commit,
-                                        ['target.c', 'harness.c'], typed=True, compiled_c=True,
-                                        state_aware_klee=KLEE, max_requests=1,
-                                        generic_config={'max_pointer_bytes': 1} if limit else {})
+                                         ['target.c', 'harness.c'], typed=True, compiled_c=True,
+                                         state_aware_klee=KLEE, max_requests=1,
+                                         generic_config={'max_pointer_bytes': 1} if limit else {},
+                                         offline_rounds=offline_rounds)
                 self.assertEqual(report['candidates'], ['target.c::adjust'])
                 self.assertGreater(report['groups']['policy']['real_replays'], 0)
                 self.assertEqual(report['groups']['policy']['invalid_replays'], 0)
@@ -493,7 +500,9 @@ class LiveGenericTests(unittest.TestCase):
                 self.assertTrue(event['adopted'])
                 self.assertGreater(report['runtime_selection']['stub_uses'], 0)
                 self.assertEqual(report['groups']['policy']['klee']['errors'], [])
-                context = event['context']
+                context = (Path(next(row['call_state_trace'] for row in report['offline']['iterations']
+                                     if 'call_state_trace' in row)).read_text()
+                           if offline_rounds else event['context'])
                 first = re.search(r'argument\[0\]\.object_id: (\d+)', context)[1]
                 alias = re.search(r'argument\[3\]\.object_id: (\d+)', context)[1]
                 self.assertEqual(first, alias)
@@ -502,7 +511,31 @@ class LiveGenericTests(unittest.TestCase):
                     self.assertIn('argument[1].binding: null', context)
                 self.assertIn('Read', context)
                 self.assertIn('original KLEE expressions and pointers', server.prompts[0])
-                self.assertEqual(event['parent_argv'], report['groups']['policy']['klee']['command'])
+                if offline_rounds:
+                    offline = report['offline']
+                    self.assertEqual(offline['seed_sites'], [0])
+                    self.assertTrue(offline['first_policy_uses_seed'])
+                    self.assertLess(event['trigger_time'],
+                                    report['groups']['policy']['klee']['started'])
+                    self.assertLess(report['groups']['policy']['klee']['started'],
+                                    report['groups']['baseline']['klee']['started'])
+                    self.assertIn('Offline first round: no live KLEE state exists yet', server.prompts[0])
+                    self.assertIn('constraints (KQuery):', context)
+                    self.assertFalse((root / 'run/klee/offline-capture').exists())
+                    self.assertEqual(len(offline['iterations']),
+                                     offline_rounds if offline_repair or offline_runtime_repair else 1)
+                    self.assertTrue(offline['iterations'][-1]['loaded_sites'])
+                    self.assertTrue((root / 'run/offline/iteration-1/site-0-variant-0.json').is_file())
+                    if offline_repair:
+                        self.assertEqual(offline['iterations'][0]['failure'], 'no_compiled_stub')
+                        self.assertIn('PREVIOUS OFFLINE ROUND FAILED', server.prompts[-1])
+                    if offline_runtime_repair:
+                        self.assertTrue(offline['iterations'][0]['klee']['errors'])
+                        self.assertIn('PREVIOUS OFFLINE ROUND FAILED', server.prompts[-1])
+                        self.assertIn('constraints (KQuery):',
+                                      (root / 'run/offline/iteration-2/call-state-0.txt').read_text())
+                else:
+                    self.assertEqual(event['parent_argv'], report['groups']['policy']['klee']['command'])
             finally:
                 server.shutdown()
                 thread.join(timeout=5)
@@ -525,6 +558,15 @@ class LiveGenericTests(unittest.TestCase):
 
     def test_no_write_branch_preserves_pre_call_output(self):
         self.run_case(conditional=True)
+
+    def test_offline_seed_compile_and_replay(self):
+        self.run_case(offline_rounds=1)
+
+    def test_offline_failed_stub_is_repaired_next_round(self):
+        self.run_case(offline_rounds=2, offline_repair=True)
+
+    def test_offline_klee_error_is_repaired_next_round(self):
+        self.run_case(offline_rounds=2, offline_runtime_repair=True)
 
     def run_struct_case(self, limit=False, nested=False, nested_alias=False,
                         nested_limit=False, nested_unresolved=False):

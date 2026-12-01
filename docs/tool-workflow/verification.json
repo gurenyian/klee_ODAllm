@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-30",
+  "change": "Removed pre-generation baseline KTest witness gate and replay",
+  "protocol": "offline-direct-c-multidirection-ktest-v6",
+  "tool_fingerprint": "8cb60a112932b7debf9fec93735e599f8593be62b40581811a42c5d5d16a0fd6",
+  "readme_lines": 585,
+  "local_links_checked": 56,
+  "prompt_source_snapshots_checked": 5,
+  "encoding": "utf-8",
+  "tests": {
+    "unique_tests_passed": 64,
+    "suites": {
+      "test_direct_c_stubs": 20,
+      "test_offline_restart_order, test_portable_offline, test_direction_models, test_restricted_summary, test_original_witness": 41,
+      "test_frozen_ab, test_offline_separate_budget": 3
+    },
+    "final_wrapper_change_recheck": "5 tests passed",
+    "notes": "Two obsolete fixed-110-second budget assertions updated to current dynamic allocation bounds; no runtime budget change."
+  },
+  "model_requests": 0,
+  "libgit_experiments_started": 0,
+  "failures": []
+}

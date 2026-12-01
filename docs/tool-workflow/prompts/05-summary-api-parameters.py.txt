@@ -1,0 +1,53 @@
+    def _request_chat(self, prompt: str, system_msg: str, force_json: bool) -> str:
+        kwargs = {
+            "model": self._cfg.model,
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": self._cfg.temperature,
+            getattr(self, '_chat_token_parameter', self._cfg.chat_token_parameter): self._cfg.max_tokens,
+            "timeout": self._cfg.timeout_s,
+        }
+        if force_json:
+            kwargs["response_format"] = {"type": "json_object"}
+        if getattr(self, '_chat_default_temperature', False):
+            kwargs.pop('temperature')
+        for adaptation in range(3):
+            try:
+                resp = self._client.chat.completions.create(**kwargs)
+                break
+            except Exception as exc:
+                message = str(exc).lower()
+                if getattr(exc, 'status_code', None) != 400 or adaptation==2:
+                    raise
+                if ('max_tokens' in kwargs and 'unsupported parameter' in message and
+                        "'max_tokens'" in message and "'max_completion_tokens'" in message):
+                    # Only the server-declared spelling changes; prompt and
+                    # numeric budget remain unchanged.
+                    self._chat_token_parameter = 'max_completion_tokens'
+                    kwargs['max_completion_tokens'] = kwargs.pop('max_tokens')
+                elif ('temperature' in kwargs and "'temperature'" in message and
+                      'unsupported value' in message and 'only the default (1)' in message):
+                    self._chat_default_temperature = True
+                    kwargs.pop('temperature')
+                else:
+                    raise
+        self._chat_actual_parameters = dict(
+            token_parameter=getattr(self, '_chat_token_parameter', self._cfg.chat_token_parameter),
+            token_limit=self._cfg.max_tokens,
+            temperature=1 if getattr(self, '_chat_default_temperature', False) else self._cfg.temperature,
+            temperature_source='server_required_default' if getattr(self, '_chat_default_temperature', False) else 'configuration')
+        content = self._extract_chat_content(resp)
+        if not content.strip():
+            choices = getattr(resp, 'choices', None) or []
+            usage = getattr(resp, 'usage', None)
+            token_details = getattr(usage, 'completion_tokens_details', None)
+            metadata = dict(
+                finish_reason=getattr(choices[0], 'finish_reason', None) if choices else None,
+                prompt_tokens=getattr(usage, 'prompt_tokens', None),
+                completion_tokens=getattr(usage, 'completion_tokens', None),
+                reasoning_tokens=getattr(token_details, 'reasoning_tokens', None))
+            raise ValueError("LLM response content is empty; response_metadata=" +
+                             json.dumps(metadata, ensure_ascii=True))
+        return content

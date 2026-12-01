@@ -1,5 +1,14 @@
 # Commit-bound automatic online setup
 
+For new experiments use the root `run_offline.py` entrypoint and
+[offline workflow](../../docs/offline-workflow.md). It defaults to direct linking,
+up to three rounds and a fresh KLEE process per round. Online CLI options and
+live checkpoints are rejected by the public entrypoints. This file also documents
+legacy online modes; their ABI filters do not apply to offline direct linking.
+
+The legacy commands below are historical documentation, not approved experiment
+commands. Confirm the mode/version before any new run; see the root AGENTS.md.
+
 `run_auto.py` connects the existing validated LLM harness generator to the
 online compiled-C stub runner. It is not tied to a function name or commit SHA.
 The automatic policy considers only repository functions called directly by
@@ -10,6 +19,131 @@ rejected before the LLM request; returning the right value while dropping
 those effects is not a complete outer summary. Reports record
 `dependency_scope`, the direct selection audit, and
 `transitive_context_dependencies` separately.
+
+## Same-signature offline direct link
+
+`--offline-direct-link --offline-rounds 2` selects direct repository callees
+without the online loader's generic ABI filter. The model returns JSON containing
+a C compound `body` or `body:null` with a reason.
+The tool keeps the original function declaration and replaces
+its body in an isolated policy source copy. The policy bitcode is rebuilt before
+KLEE. This supports ordinary C signatures such as pointer returns and varargs
+at the compiler level. The original source remains in baseline bitcode and
+native replay. Each policy round saves KLEE call-entry expressions, per-test
+KQuery files, and errors. It also logs solver queries taking at least 100 ms,
+including timed-out queries. Later rounds regenerate only candidates named in
+an error stack or implicated by measured budget-exhaustion costs, retaining other
+bodies. A budget-only stop without an implicated candidate does not trigger
+speculative regeneration. If feedback produces no changed
+body, iteration stops and retains the prior KLEE result instead of rerunning it.
+
+The first body is generated before policy KLEE has measured any solver cost.
+When no measured call must be removed, the model may return the exact original
+body; the report counts it as executed but not as an effective summary.
+Direct-link responses reserve 4,000 to 6,000 output tokens for the C body. Bounded transitive
+source context (32,000 characters, whole functions) and the dependency graph are
+provided without adding deeper summary sites. Omitted sources are listed.
+
+After a solver timeout, callees observed above the candidate on the timeout
+stack become mandatory replacements. After a whole-run budget stop, KLEE's
+`run.istats` call-edge query time identifies costly calls in the candidate's
+reachable subtree: each must account for at least 1 second and 10% of the run's total
+query time. These are observed costs for this run, not a general function
+ranking. The generated source
+cannot reference those helpers; a linked LLVM symbol-reference check also rejects
+wrappers and statically visible aliases that reach them. Opaque indirect targets
+are not proven by this check. Retained measured costly calls
+reject the candidate; `body:null` is an explicit generation failure. If all required
+bodies cannot be generated/compiled, status is `no_acceptable_summary`, with no
+policy KLEE run. A previously failed body is not silently reused. Each policy
+round saves `measured-cost.json` with cumulative KLEE `run.stats` query and
+solver times, query counts, call-edge query time, KLEE wall time, logged query durations above the
+100 ms threshold, and timeout stacks; the linked-call audit is
+`measured-call-audit.json`. Individual logged query durations have no state ID;
+`run.istats` attributes cumulative query time to observed call edges.
+On a validation rejection, the next round receives that site's rejected body,
+the named violating calls, the previous measured KLEE evidence, and source-backed TLS error-state
+obligations when those effects are present. Compilation diagnostics are returned
+with the same candidate-specific feedback. A final-round rejection has no retry.
+
+Feedback includes the previous body, the failing test's path constraints and
+the last two failed solver queries. Whole formulas are passed up to 24,000
+characters each; larger formulas are explicitly omitted with a path and hash.
+Per-test constraints are not the failed branch expression. The standard query
+logger has no state ID, so failed queries are labeled as run-level evidence,
+not asserted to match a particular error state. Call-entry expressions are not
+complete pointee snapshots. The prompt asks for simplification of the measured costly
+relation, preserving effects; any path-specific optimization needs an entry
+guard and a correct fallback that also avoids measured mandatory calls. Query timings
+and removal of calls do not prove that a newly written algorithm is
+equivalent or faster; original replay and measured KLEE results remain necessary.
+
+```bash
+python3 examples/online_summary/run_auto.py \
+  --repo /path/to/pinned/repo --commit FULL_SHA \
+  --compile-commands /path/to/build/compile_commands.json \
+  --target-file src/target.c --target changed_function \
+  --output /path/to/new-run --budget 180 \
+  --offline-direct-link --offline-rounds 2
+```
+
+The report separates a function body that executed from one that actually
+changed. Copying the original body has no summary benefit. Direct linking
+removes the custom ABI admission limit, but does not prove that a changed
+body preserves ownership, TLS, or other hidden effects. KQuery files are
+solver/test evidence, not a saved interpreter state; original-code replay is
+the coverage measurement.
+
+### Resume from a function-entry checkpoint
+
+For **one selected non-variadic dependency**, add `--offline-checkpoint-entry`.
+This keeps one KLEE process alive across repair rounds. KLEE saves an in-memory
+copy of each reached `ExecutionState` immediately before that dependency call.
+After a round, the Python runner compiles the revised body, and KLEE starts it
+from those saved entries. States that have not called the dependency remain
+active; states that ran the old body are discarded at the round boundary.
+This reuses the symbolic prefix, its memory and constraints. The snapshots do
+not survive a KLEE process exit, and the loader rejects replacements whose
+LLVM signature or required globals cannot be safely mapped. The final round
+still needs original-code native replay and effect checks. Effects performed
+by concrete external code outside KLEE's `ExecutionState` are not rolled back.
+
+Build KLEE 3.2 with these patches, in this order:
+
+```bash
+git -C /path/to/klee-v3.2 apply /path/to/klee-v3.2-online-c-complete.patch
+git -C /path/to/klee-v3.2 apply /path/to/klee-v3.2-entry-checkpoint.patch
+git -C /path/to/klee-v3.2 apply /path/to/klee-v3.2-relational-summary.patch
+cmake -S /path/to/klee-v3.2 -B /path/to/klee-build \
+  -DLLVM_CONFIG_BINARY=/usr/bin/llvm-config-13 -DENABLE_SOLVER_Z3=ON
+cmake --build /path/to/klee-build --target klee -j 4
+```
+
+The relational patch maps structurally identical identified types when loading
+a same-signature replacement, registers newly introduced KLEE intrinsics, and
+continues with the original function if replacement loading fails. Generated
+`klee_assume` constraints must bind fresh summary outputs to source-backed
+input and memory predicates. The native effect probe cannot validate fresh
+symbolic witnesses; original-code replay of generated tests is bounded
+evidence, not a proof of relation equivalence or input completeness.
+
+Run the pinned experiment with the checkpointed binary and one candidate:
+
+```bash
+python3 examples/online_summary/run_auto.py \
+  --repo /path/to/pinned/repo --commit FULL_SHA \
+  --compile-commands /path/to/build/compile_commands.json \
+  --target-file src/target.c --target changed_function \
+  --focus-candidate src/target.c::dependency \
+  --output /path/to/new-run --budget 180 --klee /path/to/klee-build/bin/klee \
+  --offline-direct-link --offline-rounds 2 --offline-checkpoint-entry
+```
+
+The report records `checkpoint_count`, retained prefix states, each resumed
+round, and the saved `checkpoint-live` run directory. `run.stats` remains
+cumulative within the one process; feedback computes per-round deltas from
+successive snapshots. A checkpoint resumes the interpreter but does not prove
+a speedup or summary equivalence.
 
 Run inside Linux/WSL with Clang 13, the patched KLEE binary, a configured LLM,
 and a compile database generated from the **same checked-out commit**:
@@ -109,7 +243,8 @@ For several independent targets, use
  when every case completes; partial success remains visible in `summary.json`.
 An optional `validated_harness` directory reuses an earlier harness only after
 its model receipt, code hash, context and original validation record are checked
-against the same commit, target, source closure, build flags and budget. Its
+against the same commit, target, source closure and build flags. The new budget
+must be at least the original budget. Its
 original generation cost and current verification time are charged to both
 groups; the report marks the reuse explicitly.
 The automatic entrypoint records concrete external-call warnings in the KLEE
@@ -165,6 +300,28 @@ checks the KLEE capability before invoking the model: rebuild with the updated
 `klee-v3.2-online-c-complete.patch`. Its `--oda-online-generic-abi` switch enables
 typed context/apply hooks, and the runner passes it automatically. Merely
 updating Python while keeping the old binary fails explicitly.
+
+For an offline, bounded iteration use the same compiled-C command with
+`--offline-rounds 2` (allowed range 1..3). Direct `run_dynamic.py` use requires
+`--typed-stub --compiled-c --state-aware-klee`; it works with generic or legacy
+ABI selection. The automatic harness entry sets these modes internally and
+also accepts `--offline-rounds 2`,
+and batch cases may set `"offline_rounds": 2`.
+Before the first policy KLEE run, `typed_request.py` uses source, call-chain,
+predicate and harness context to generate and compile a seed stub for each
+selected site. It explicitly tells the model that no live KLEE state exists yet.
+If a seed cannot compile within the requested rounds, the policy run stops
+instead of using the original dependency. The first policy run loads the seed
+stubs and records each observed call's KQuery, arguments and bounded memory in
+`offline/context-N.txt`. On a KLEE or loader failure, the next round receives
+the failure reason and the last observed call state for that site in
+`offline/iteration-N/call-state-S.txt`. Prompts, candidates, events and bitcode
+are archived under `offline/iteration-N/`. `report.json.offline` records each
+round; charged policy time includes all KLEE runs, model/compilation and native
+replay. The policy KLEE time budget is divided across requested rounds. A new
+round restarts from the harness. Query logs and call-state snapshots do not
+persist KLEE's solver cache across processes or prove equivalence. Original-code
+replay remains the coverage gate. ABI, alias and ownership limits remain in force.
 
 Legacy adapters support the parser ABI, `int`/`void` signed/unsigned 32-bit
 scalar-output functions, and bounded mutable byte buffers/integer arrays.
@@ -282,6 +439,27 @@ candidate. These refer to values at each recorded source location, not one
 shared variable snapshot. Targets with jumps disable sequential early-return
 inference; partial returns, loops and switch exits are not solved. Intermediate
 implementations supply context, not an exact interprocedural inverse relation.
+
+The offline direct-C request now receives `predicate_outcome_cases` for each
+changed `if`: true and false outcomes have separate short-circuit alternatives,
+each with candidate output requirements, other caller conditions, and unresolved
+bindings. `path_predicate_cases` records the conditions needed to reach changed
+statements, including supported `switch` cases. These are caller-side necessary
+conditions; the LLM must derive an executable candidate-input guard and matching
+return/writes from the call-site bindings and source. An unresolved case is never
+treated as a proved input/output relation or as permission to assume a branch.
+
+`backward_predicate_context` combines each supported target output requirement
+with its required branch outcome, caller argument mappings, intermediate `if`
+predicates, candidate `if`/ternary/`switch` predicates and formal inputs. The online
+prompt asks the LLM to reason from the target output condition back through
+those source relationships to candidate inputs, then account for live KLEE
+constraints without forcing an output value. This is source-guided inversion,
+not an SMT proof. An empty goal list is marked
+`no_supported_changed_region_output_goal`; it cannot be interpreted as a
+solved input condition. Branches not extracted from the supported AST forms
+remain in the supplied source and must not be assumed absent.
+
 Indirect calls are recorded as `<indirect>` rather than rejecting the entire
 target before KLEE runs; an unresolved call on an executed path can still
 produce a KLEE error and censor that group's coverage comparison.
@@ -349,3 +527,16 @@ in both groups; both covered 4/4 changed lines, while policy KLEE used online
 stubs twice. This is a valid within-run coverage tie, not proof that the prompt
 caused the difference from earlier runs. The report is
 `/home/codexklee/libgit2-zstream-focused-online-20261102-09/report.json`.
+
+Offline direct-C single-witness generation now runs the independent original
+baseline first. Native original-code coverage identifies a uniquely located
+uncovered target branch as a goal. The model may propose one complete mutation
+of an existing harness KTest object and one expected dependency output. An
+original-code replay must then show the candidate's complete call entry/exit
+and that output; reaching the target branch is NOT a prerequisite. A failed
+or incomplete replay stops stub generation for that candidate. For a confirmed
+witness, the tool wraps the model's guarded fast body and appends the unchanged
+original body as fallback. Main policy KLEE still runs offline, followed by
+original/summary KTest path comparison and original-code coverage replay. The
+report distinguishes function entry from actual fast-path execution. This is
+single-call evidence, not a proof for every state admitted by a model guard.

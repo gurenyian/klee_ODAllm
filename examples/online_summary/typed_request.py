@@ -14,6 +14,8 @@ from llm_integration.llm_client import OpenAICompatLLM, load_llm_config_from_env
 from examples.online_summary.typed_stub import compile_typed_stub
 from examples.online_summary.typed_stub import TYPES
 from examples.online_summary.generic_abi import declaration, prompt_rules, validate_context
+from examples.online_summary.target_goals import backward_predicate_context
+from examples.online_summary.input_relations import prepare as prepare_input_relations
 
 
 OWNERSHIP_CALLS = frozenset({
@@ -129,10 +131,13 @@ def request_site(site):
         event['parent_pid'] = os.getppid()
         event['parent_argv'] = [os.fsdecode(part) for part in
                                 Path(f'/proc/{event["parent_pid"]}/cmdline').read_bytes().split(b'\0') if part]
-        context = Path(os.environ['ODA_ONLINE_CONTEXT']).read_text(encoding='utf-8')
-        if 'constraints (KQuery):' not in context:
+        offline_seed = os.environ.get('ODA_OFFLINE_SEED') == '1'
+        context = ('' if offline_seed else
+                   Path(os.environ['ODA_ONLINE_CONTEXT']).read_text(encoding='utf-8'))
+        if not offline_seed and 'constraints (KQuery):' not in context:
             raise ValueError('Patched KLEE did not provide live path constraints')
         event['context'] = context
+        event['offline_seed'] = offline_seed
         event['export_sequence'] = next((line.split(':', 1)[1].strip() for line in context.splitlines()
                                          if line.startswith('export_sequence:')), None)
         event['state_id'] = next((line.split(':', 1)[1].strip() for line in context.splitlines()
@@ -140,19 +145,24 @@ def request_site(site):
         if generic:
             if not compiled_c:
                 raise ValueError('Generic ABI requires compiled C stubs')
-            validate_context(context, candidate)
+            if not offline_seed:
+                validate_context(context, candidate)
             event['generic_signature'] = candidate['generic_signature']
         elif scalar_output:
-            if not compiled_c or 'input_binding: scalar_value' not in context:
+            if not compiled_c or (not offline_seed and 'input_binding: scalar_value' not in context):
                 raise ValueError('No scalar symbolic input binding for this KLEE state')
-        elif 'input_binding: complete_object' not in context or 'input_byte[0]:' not in context:
+        elif not offline_seed and ('input_binding: complete_object' not in context or
+                                   'input_byte[0]:' not in context):
             raise ValueError('No complete typed symbolic input binding for this KLEE state')
-        if memory_array:
+        if memory_array and not offline_seed:
             if 'input_length_within_object: true' not in context:
                 raise ValueError('KLEE did not prove memory length within the bound object')
         event['source_sha256'] = hashlib.sha256(candidate['source'].encode()).hexdigest()
         event['target_goals'] = candidate.get('target_goals', [])
         event['caller_context'] = candidate.get('caller_context', {})
+        prepare_input_relations(candidate, event.get('feedback'))
+        backward_context = backward_predicate_context(candidate)
+        event['backward_predicate_context'] = backward_context
         harness = Path(os.environ['ODA_ONLINE_HARNESS']).read_text(encoding='utf-8')
         if generic:
             prompt = prompt_rules(candidate)
@@ -299,7 +309,23 @@ def request_site(site):
                   'output-memory checks after a successful dependency. Use the supplied caller '
                   'implementations to preserve these alternatives; call_chains alone prove '
                   'reachability, not an identity relation or an inverse solution.\n' +
-                  '\nInput harness:\n' + harness + '\nLive KLEE state:\n' + context +
+                  '\nPredicate-to-input backward context (source evidence, not a solved input):\n' +
+                  json.dumps(backward_context) +
+                  '\nFor each extracted goal, reason backward from the required target '
+                  'output predicate through the listed call-site actual/formal bindings '
+                  'and intermediate implementations to this dependency\'s return or '
+                  'parameter writes. Then trace its branch predicates and statements '
+                  'back to its formal inputs. Intersect those possible input conditions '
+                  'with the available KLEE constraints, if any; keep every feasible behavior and '
+                  'let KLEE solve the input. Never set a return or output merely to '
+                  'satisfy a coverage goal. If inverse_status is no_simple_output_inverse '
+                  'or a route is truncated, use the supplied source without inventing '
+                  'an inverse or treating a wrapper return as this dependency\'s return.\n' +
+                  '\nInput harness:\n' + harness +
+                  ('\nOffline first round: no live KLEE state exists yet. Generate a '
+                   'source-derived summary for all inputs allowed by the harness. Do not '
+                   'assume a concrete pointer target or byte bound that is not in the source.\n'
+                   if offline_seed else '\nLive KLEE state:\n' + context) +
                   '\nFinal constraints: specialize to inputs the harness can construct; do not copy '
                   'unreachable branches. Keep the stub compact. '
                   'Every local declaration must include an initializer, such as size_t index = 0; '
@@ -310,6 +336,11 @@ def request_site(site):
         prompt += (f'OUTPUT CONTRACT: Define exactly {output_name}, not the changed target '
                    'shown above. The changed target is context only. '
                    'Return no other function definition.\n')
+        offline_feedback = os.environ.get('ODA_OFFLINE_FEEDBACK')
+        if offline_feedback:
+            prompt += ('\nPREVIOUS OFFLINE ROUND FAILED:\n' + offline_feedback[:4000] +
+                       '\nRepair the stub while preserving the original input/output relation. '
+                       'Do not force a target branch.\n')
         failures = previous_variant_feedback(event_dir, site, variant)
         if failures:
             prompt += ('PREVIOUS VARIANTS AT THIS SITE FAILED PREFLIGHT:\n' +

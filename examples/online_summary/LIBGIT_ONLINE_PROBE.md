@@ -21,8 +21,8 @@ call ABI and a conservative IR subset, and executes it with the current
 symbolic arguments and memory. Missing/rejected bitcode falls back to the
 original dependency. The complete KLEE 3.2 patch is
 `klee-v3.2-online-c-complete.patch` (based on commit
-`92ee8201a050184aacaaeef645ade491f5c93c41`); apply this patch **instead
-of**, not in addition to, `klee-v3.2-state-context.patch`.
+`92ee8201a050184aacaaeef645ade491f5c93c41`). It includes the older
+state-context functionality; that redundant partial patch has been removed.
 
 Before provisional adoption, a candidate must pass C compilation, VM subset
 compilation and a small native original-versus-candidate effect check. This

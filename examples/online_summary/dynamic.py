@@ -4,15 +4,41 @@ import re
 import subprocess
 
 from oda_commit import analyze_graph, call_name, extract_functions, walk
-from examples.online_summary.target_goals import caller_context, extract_target_goals
+from examples.online_summary.target_goals import (caller_context, candidate_predicates,
+                                                  extract_target_goals)
+from examples.online_summary.predicate_relations import compiler_layout, enum_values, extract_relations
+from examples.online_summary.field_relations import extract_field_relations
 from examples.online_summary.typed_stub import TYPES
 from examples.online_summary.generic_abi import configuration, describe, instrument_body
+
+
+def dependency_context(function, by_key, character_limit=32000):
+    """Supply deeper semantics without creating deeper summary sites."""
+    pending = list(function['edges'])
+    seen = {function['key']}
+    graph, sources, omitted = {}, {}, []
+    remaining = character_limit
+    while pending:
+        key = pending.pop(0)
+        if key in seen or key not in by_key:
+            continue
+        seen.add(key)
+        item = by_key[key]
+        graph[key] = list(item['edges'])
+        if len(item['source']) <= remaining:
+            sources[key] = item['source']
+            remaining -= len(item['source'])
+        else:
+            omitted.append(key)
+        pending.extend(item['edges'])
+    return dict(graph=graph, sources=sources, omitted_sources=omitted,
+                scope='context only; original direct summary sites unchanged')
 
 
 def discover(source, names, target_key, changes, clang='clang-13',
              shared_changes=(), protected_files=(), stub=False, typed=False, cflags=(),
              compiled_c=False, source_cflags=None, generic_config=None,
-             outermost_only=False):
+             outermost_only=False, direct_link=False):
     if stub and typed:
         raise ValueError('Select one stub ABI')
     functions = []
@@ -22,6 +48,7 @@ def discover(source, names, target_key, changes, clang='clang-13',
     aliases = {}
     local_records = {}
     active_enumerators = {}
+    enumerator_values = {}
     if generic_config is not None:
         generic_config = configuration(generic_config)
         if not typed or not compiled_c:
@@ -34,6 +61,7 @@ def discover(source, names, target_key, changes, clang='clang-13',
         result = subprocess.run([clang, '-std=c11', *flags, '-Xclang', '-ast-dump=json',
                                  '-fsyntax-only', str(path)], text=True, capture_output=True, check=True)
         tree = json.loads(result.stdout)
+        enumerator_values[name] = enum_values(tree)
         aliases[name] = {part['name']: part['type'].get('desugaredQualType', part['type']['qualType'])
                          for part in tree.get('inner', []) if part.get('kind') == 'TypedefDecl'}
         active_enumerators[name] = sorted({part['name'] for part in walk(tree)
@@ -321,9 +349,33 @@ def discover(source, names, target_key, changes, clang='clang-13',
     for function in functions:
         if typed:
             if ((direct_keys is not None and function['key'] not in direct_keys) or
-                    not function['reachable'] or not function['relevant_reasons'] or function['protected']
-                    or (not function['edges'] and not (generic_config is not None)) or
-                    (generic_config is None and function['file'] in protected_files)):
+                    not function['reachable'] or (not direct_link and not function['relevant_reasons']) or function['protected']
+                    or (not function['edges'] and generic_config is None and not direct_link) or
+                    (generic_config is None and not direct_link and function['file'] in protected_files)):
+                continue
+            if direct_link:
+                parameters = [part for part in definitions[function['key']].get('inner', [])
+                              if part.get('kind') == 'ParmVarDecl']
+                candidates.append(dict(key=function['key'], file=function['file'],
+                    name=function['name'], signature=function['signature'],
+                    body_begin=function['body_begin'], body_end=function['body_end'],
+                    source=function['source'], abi='direct_link',
+                    parameters=[part.get('name') for part in parameters],
+                    parameter_declarations=[dict(name=part.get('name'), c_type=part['type']['qualType'],
+                                     resolved_type=part['type'].get('desugaredQualType', part['type']['qualType']))
+                                for part in parameters],
+                    effect_inventory=effect_inventory(function, None, []),
+                    original_body=source_bytes[function['file']][
+                        function['body_begin']:function['body_end']].decode(errors='replace'),
+                    trace_parameters=[part['name'] for part in parameters
+                                      if part.get('name') and not any(
+                                          token in part['type']['qualType']
+                                          for token in ('[', '(', 'struct ', 'union '))],
+                    relevant_reasons=function['relevant_reasons'],
+                    internal_callees=function['edges'],
+                    dependency_context=dependency_context(function, by_key),
+                    support_sources={by_key[key]['key']: by_key[key]['source']
+                                     for key in function['edges']}))
                 continue
             node = definitions[function['key']]
             parameters = [part for part in node.get('inner', []) if part.get('kind') == 'ParmVarDecl']
@@ -487,17 +539,57 @@ def discover(source, names, target_key, changes, clang='clang-13',
     target = definitions.get(target_key)
     if target:
         target_file = by_key[target_key]['file']
+        layout = compiler_layout(clang, (source_cflags or {}).get(target_file, cflags))
         call_dependencies = {}
         for candidate in candidates:
             context = caller_context(functions, definitions, source_bytes, target_key, candidate['key'])
             candidate['caller_context'] = context
+            candidate['intermediate_predicates'] = {
+                key: candidate_predicates(definitions[key], source_bytes[by_key[key]['file']])
+                for key in context['intermediate_sources']}
             for path in context['call_chains']:
                 if len(path) > 1:
                     call_dependencies.setdefault(by_key[path[1]]['name'], set()).add(candidate['key'])
+        selected_lines = (range(by_key[target_key]['first_line'], by_key[target_key]['last_line'] + 1)
+                          if direct_link else changes.get(target_file, ()))
         goals = extract_target_goals(target, source_bytes[target_file],
-                                     changes.get(target_file, ()), candidates, call_dependencies)
+                                     selected_lines, candidates, call_dependencies)
+        memory = (extract_field_relations(functions, definitions, source_bytes, target_key)
+                  if direct_link else {'by_candidate': {}, 'unresolved': []})
         for candidate in candidates:
             candidate['target_goals'] = goals.get(candidate['key'], [])
+            candidate['target_goal_scope'] = ('whole_target_function' if direct_link else 'changed_lines')
+            candidate['memory_relations'] = memory['by_candidate'].get(candidate['key'], [])
+            candidate['memory_relation_gaps'] = [item for item in memory['unresolved']
+                if item.get('function') == candidate['key'] or item.get('callee') == candidate['key']]
+            for relation in candidate['memory_relations']:
+                directions = []
+                for outcome in relation.get('outcomes', ('true','false')):
+                    requirement = dict(candidate=candidate['key'], kind='parameter_write',
+                        formal=relation['formal'], expression=relation['object_path'],
+                        required_operator='makes_' + outcome, value=relation['target_condition'],
+                        evidence='possible_field_write; not a proved input inverse')
+                    directions.append(dict(required_outcome=outcome, alternatives=[dict(
+                        output_requirements=[requirement], other_conditions=[], unresolved=[])]))
+                candidate['target_goals'].append(dict(condition=relation['target_condition'],
+                    line=relation['target_line'], condition_offset=relation['target_offset'],
+                    required_outcome='either', changed_lines=[], selection_scope='whole_target_function',
+                    evidence='AST_field_provenance_not_reachability_proof',
+                    output_requirements=[], path_conditions=relation['target_prefix'],
+                    path_predicate_cases=[], modeling_outcome_cases=directions,
+                    predicate_outcome_cases=directions, memory_relation=relation))
+            candidate['target_file'] = target_file
+            candidate['target_source'] = by_key[target_key]['source']
+            target_lines = source_bytes[target_file].decode(errors='replace').splitlines()
+            candidate['target_predicate'] = '\n'.join(
+                f'{line}: {target_lines[line - 1]}' for line in sorted(changes.get(target_file, ()))
+                if 0 < line <= len(target_lines))
+            # Keep the exact active AST semantics (including overflow macro expansion).
+            candidate['target_relation_analysis'] = extract_relations(
+                target, source_bytes[target_file], candidate, layout,
+                enumerators=enumerator_values[target_file])
+            candidate['candidate_predicates'] = candidate_predicates(
+                definitions[candidate['key']], source_bytes[candidate['file']])
     return functions, candidates
 
 

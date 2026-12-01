@@ -1,0 +1,95 @@
+--- a/lib/Core/Executor.cpp
++++ b/lib/Core/Executor.cpp
+@@ -4474,6 +4474,45 @@
+     uint64_t totalBytes = 0;
+     unsigned nestedFields = 0;
+     const auto &layout = kmodule->module->getDataLayout();
++    const bool entryProbe = callable->getName().startswith("oda_online_generic_context_entry_");
++    const auto domainDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++    auto exportByteDomain = [&](const std::string &prefix, ref<Expr> byte) {
++      std::vector<uint64_t> values;
++      bool domainComplete = false;
++      if (auto *constant = dyn_cast<ConstantExpr>(byte)) {
++        values.push_back(constant->getZExtValue());
++        domainComplete = true;
++      } else {
++        ref<Expr> remaining = ConstantExpr::create(1, Expr::Bool);
++        for (unsigned count = 0; count <= 32; ++count) {
++          if (std::chrono::steady_clock::now() >= domainDeadline)
++            break;
++          bool feasible;
++          if (!solver->mayBeTrue(state.constraints, remaining, feasible, state.queryMetaData))
++            break;
++          if (!feasible) {
++            domainComplete = true;
++            break;
++          }
++          if (count == 32)
++            break;
++          // Temporary solver constraints; never add assumptions to the live state.
++          ConstraintSet queryConstraints(state.constraints);
++          queryConstraints.push_back(remaining);
++          ref<ConstantExpr> value;
++          if (!solver->getValue(queryConstraints, byte, value, state.queryMetaData))
++            break;
++          values.push_back(value->getZExtValue());
++          remaining = AndExpr::create(remaining, NeExpr::create(byte, value));
++        }
++      }
++      std::sort(values.begin(), values.end());
++      context << prefix << ".values: ";
++      for (unsigned i = 0; i < values.size(); ++i)
++        context << (i ? "," : "") << values[i];
++      context << '\n' << prefix << ".values_complete: "
++              << (domainComplete ? "true" : "false") << '\n';
++    };
+     for (unsigned index = 2; index < arguments.size(); ++index) {
+       std::string prefix = "argument[" + std::to_string(index - 2) + "]";
+       std::string expression;
+@@ -4481,8 +4520,15 @@
+       expressionStream << arguments[index];
+       context << prefix << ".expr: " << expressionStream.str() << '\n';
+       auto *type = call->getFunctionType()->getParamType(index);
+-      if (type->isIntegerTy() && type->getIntegerBitWidth() <= 64)
++      if (type->isIntegerTy() && type->getIntegerBitWidth() <= 64) {
++        context << prefix << ".width: " << type->getIntegerBitWidth() << '\n';
++        if (callable->getName().startswith("oda_online_generic_context_entry_")) {
++          ref<Expr> unique = toUnique(state, arguments[index]);
++          if (isa<ConstantExpr>(unique))
++            context << prefix << ".solver_unique: " << cast<ConstantExpr>(unique)->getZExtValue() << '\n';
++        }
+         continue;
++      }
+       if (!type->isPointerTy()) {
+         context << prefix << ".binding: unsupported_type\n";
+         complete = false;
+@@ -4524,6 +4570,9 @@
+         llvm::raw_string_ostream byteStream(value);
+         byteStream << resolved.second->read8(offset + byte);
+         context << prefix << ".byte[" << byte << "]: " << byteStream.str() << '\n';
++        if (entryProbe && byte < 32 && type->getPointerElementType()->isIntegerTy(8))
++          exportByteDomain(prefix + ".byte[" + std::to_string(byte) + "]",
++                           resolved.second->read8(offset + byte));
+       }
+       Type *pointee = type->getPointerElementType();
+       if (!isa<StructType>(pointee))
+@@ -4630,6 +4679,19 @@
+       output.flush();
+       written = output.good();
+     }
++    // An offline entry probe uses a separate immutable file for each state.
++    // Existing online users retain the single ODA_ONLINE_CONTEXT handshake.
++    if (callable->getName().startswith("oda_online_generic_context_entry_")) {
++      const char *entryDirectory = std::getenv("ODA_ENTRY_CONTEXT_DIR");
++      if (entryDirectory && *entryDirectory) {
++        const std::string directory(entryDirectory);
++        std::ofstream entry(directory + "/entry-" + std::to_string(sequence) + ".txt");
++        entry << "capture_hook: " << callable->getName().str() << '\n'
++              << context.str();
++        entry.flush();
++        written = entry.good();
++      }
++    }
+     bindLocal(target, state, ConstantExpr::create(complete && written ? sequence : 0, Expr::Int64));
+     return;
+   }

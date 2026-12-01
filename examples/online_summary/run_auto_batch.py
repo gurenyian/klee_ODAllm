@@ -1,4 +1,4 @@
-"""Run independent commit-bound online experiments; keep going after a rejected harness."""
+"""Run independent offline experiments; reject mode conflicts before starting the batch."""
 
 import argparse
 from argparse import Namespace
@@ -11,7 +11,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from oda_commit import load, save
-from examples.online_summary.run_auto import run
+from examples.online_summary.run_auto import run, offline_execution_mode
 
 
 def run_cases(cases, output_root, klee):
@@ -22,6 +22,9 @@ def run_cases(cases, output_root, klee):
             not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', name)
             for name in names):
         raise ValueError('Each case needs a unique simple name')
+    # Validate every case first: never partly run a mixed-mode batch.
+    for case in cases:
+        offline_execution_mode(Namespace(**case))
     output_root = Path(output_root).resolve()
     if output_root.exists():
         raise ValueError('Use a fresh batch output directory')
@@ -37,13 +40,19 @@ def run_cases(cases, output_root, klee):
                          harness_max_attempts=case.get('harness_max_attempts', 4),
                          harness_required_lines=case.get('harness_required_lines', []),
                          harness_require_zero_return=case.get('harness_require_zero_return', False),
-                         max_requests=case.get('max_requests', 4),
+                         max_requests=case.get('max_requests'),
+                         offline_rounds=case.get('offline_rounds', 3),
+                         offline_direct_link=case.get('offline_direct_link', True),
+                         offline_checkpoint_entry=case.get('offline_checkpoint_entry', False),
+                         live_entry_summary=case.get('live_entry_summary', False),
+                         focus_candidate=case.get('focus_candidate'),
                          abi_mode=case.get('abi_mode', 'generic'), abi_config=None,
                          validated_harness=Path(case['validated_harness'])
                          if case.get('validated_harness') else None,
                          klee=Path(klee))
         started = time.monotonic()
         entry = dict(name=case['name'], commit=case['commit'],
+                     execution_mode=offline_execution_mode(args),
                      target_file=args.target_file, target=args.target,
                      output=str(output))
         try:

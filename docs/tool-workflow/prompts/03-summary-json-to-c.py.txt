@@ -1,0 +1,113 @@
+def parse_generated_body(response, candidate, direct_c=False):
+    raw = response.strip()
+    if raw.startswith('```'):
+        raw = raw.split('\n', 1)[1].rsplit('```', 1)[0].strip()
+    result = json.loads(raw)
+    if not isinstance(result, dict):
+        raise ValueError('Expected JSON object with body')
+    proposed = result.get('body')
+    if isinstance(proposed, str) and not proposed.lstrip().startswith('{'):
+        original = candidate.get('source', '')
+        original_body = candidate.get('original_body', '')
+        start = proposed.find('{')
+        if original_body and original_body in original and start >= 0:
+            expected = original[:original.find(original_body)]
+            actual = proposed[:start]
+            tokens = lambda value: re.findall(r'[A-Za-z_]\w*|\S', value)
+            if tokens(actual) == tokens(expected):
+                proposed = proposed[start:]
+    relation = result.get('relation')
+    # For the multi-direction format the model emits a C body per guarded
+    # case. A second independent monolithic body would allow metadata and
+    # executable dispatch to disagree, so it is deliberately not used.
+    case_bodies = direct_c and isinstance(relation, dict) and bool(relation.get('cases')) and any(
+        isinstance(case, dict) and 'body' in case for case in relation['cases'])
+    body = '{}' if case_bodies else clean_body(proposed) if proposed is not None else None
+    if body is None:
+        raise ValueError('No simplification generated: ' + str(result.get('reason', 'unspecified')))
+    if direct_c:
+        if not isinstance(relation, dict) or not isinstance(relation.get('cases'), list) or not relation['cases']:
+            raise ValueError('Direct C summary requires relation.cases with input/output bindings')
+        for case in relation['cases']:
+            if (not isinstance(case, dict) or not isinstance(case.get('when'), str) or
+                    not case['when'].strip() or 'return' not in case or
+                    (case['return'] is not None and not isinstance(case['return'], str)) or
+                    not isinstance(case.get('writes'), dict) or
+                    not isinstance(case.get('source_evidence'), list) or
+                    not case['source_evidence']):
+                raise ValueError('Each relation case needs when, return, writes and source_evidence')
+        contract = caller_output_obligations(candidate)
+        required = contract['required_outputs']
+        for output in required:
+            channel = output['channel']
+            expressed = any((isinstance(case['return'], str) and case['return'].strip())
+                            if channel == 'return' else channel in case['writes']
+                            for case in relation['cases'])
+            if not expressed:
+                raise ValueError('Relation does not bind caller-required output: ' + channel)
+        for formal in contract['source_writes']:
+            if not any(formal in case['writes'] for case in relation['cases']):
+                raise ValueError('Relation omits source-written output: ' + formal)
+        obligations = direction_obligations(candidate)
+        candidate['direction_obligations'] = obligations
+        if obligations and not case_bodies:
+            raise ValueError('Target directions require a C body and direction_ids for each relation case')
+        ids = set()
+        known = {row['id'] for row in obligations}
+        for index, case in enumerate(relation['cases']):
+            case.setdefault('id', 'case_' + str(index + 1))
+            if not isinstance(case['id'], str) or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', case['id']) or case['id'] in ids:
+                raise ValueError('Case id must be a unique C identifier')
+            ids.add(case['id'])
+            if case_bodies:
+                case['body'] = clean_body(case.get('body', ''))
+                if not re.search(r'\breturn\b', code_tokens(case['body'])):
+                    raise ValueError('Every modeled case body must return (including return; for void)')
+                targets = case.get('direction_ids', [])
+                if not isinstance(targets, list) or any(not isinstance(d, str) or d not in known for d in targets):
+                    raise ValueError('Case direction_ids must refer to supplied direction obligations')
+                if obligations and not targets:
+                    raise ValueError('A targeted case must name at least one direction_id')
+        candidate['direction_modeling'] = modeling_report(obligations, relation['cases'],
+                                                         relation.get('unmodeled_directions', []))
+        candidate['proposed_relation'] = relation
+        if candidate.get('confirmed_witness'):
+            if not case_bodies and any(case['when'].strip() in ('1', 'true', '(1)', '(true)')
+                                       for case in relation['cases']):
+                raise ValueError('Single witness cannot justify an unconditional fast path')
+            if not case_bodies and not re.search(r'\breturn\b', code_tokens(body)):
+                raise ValueError('Witness modeled body must return')
+        # A relation guard is now the explored domain, not a fast-path test.
+        # Keep C short-circuit evaluation: eagerly evaluating pointer guards
+        # would turn valid null/bounds checks into invalid memory reads.
+        guards = [case['when'].strip() for case in relation['cases']]
+        domain = ' || '.join('(' + guard + ')' for guard in guards)
+        marker = 'klee_print_expr("ODA_MODELED_DOMAIN ' + candidate['key'] + '", 1);\n'
+        if candidate.get('confirmed_witness'):
+            marker += 'klee_print_expr("ODA_WITNESS_FAST ' + candidate['key'] + '", 1);\n'
+        if case_bodies:
+            # Ordered choice avoids independently executing overlapping cases.
+            # The final else is valid because the union was assumed above.
+            branches = []
+            for index, case in enumerate(relation['cases']):
+                case_marker = 'klee_print_expr(' + json.dumps(
+                    'ODA_MODELED_CASE ' + candidate['key'] + ' ' + case['id']) + ', 1);\n'
+                code = '{\n' + case_marker + case['body'][1:-1] + '\n}'
+                branches.append((('if (' + guards[index] + ') ') if index == 0 else
+                    'else ' if index == len(relation['cases']) - 1 else
+                    'else if (' + guards[index] + ') ') + code)
+            body = '{\n' + '\n'.join(branches) + '\n}' if len(branches) > 1 else (
+                '{\n' + case_marker + relation['cases'][0]['body'][1:-1] + '\n}')
+        body = '{\nklee_assume(' + domain + ');\n' + marker + body[1:-1] + '\n}'
+        candidate['exploration_domain'] = dict(mode='modeled_inputs_only', guards=guards,
+            original_fallback=False, outside_domain='pruned_by_klee_assume',
+            case_selection='first_matching_guard' if case_bodies else 'model_body',
+            guarantee='Actual-input postchecks only; not a full-domain equivalent replacement')
+    own_name = candidate.get('name', candidate['key'].rsplit('::', 1)[-1])
+    source_tokens = code_tokens(body)
+    identifiers = set(re.findall(r'\b[A-Za-z_]\w*\b', source_tokens))
+    # Calling the replaced symbol is recursion, not an original-body fallback.
+    # Direct C may still need real helpers for the modeled memory effects.
+    if own_name in identifiers and not direct_c:
+        raise ValueError('Replacement references its own symbol: ' + own_name)
+    return body

@@ -1,0 +1,4 @@
+583:  specialFunctionHandler->prepare(preservedFunctions);
+599:  specialFunctionHandler->bind();
+2065:      specialFunctionHandler->bind();
+4922:      specialFunctionHandler->handle(state, func->function, target, arguments))

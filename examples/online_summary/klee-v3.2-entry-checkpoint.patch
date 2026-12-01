@@ -1,0 +1,447 @@
+diff --git a/lib/Core/ExecutionState.cpp b/lib/Core/ExecutionState.cpp
+index cb8a3ce..99067b9 100644
+--- a/lib/Core/ExecutionState.cpp
++++ b/lib/Core/ExecutionState.cpp
+@@ -102,6 +102,7 @@ ExecutionState::ExecutionState(const ExecutionState& state):
+     stackAllocator(state.stackAllocator),
+     heapAllocator(state.heapAllocator),
+     constraints(state.constraints),
++    queryMetaData(state.queryMetaData),
+     pathOS(state.pathOS),
+     symPathOS(state.symPathOS),
+     coveredLines(state.coveredLines),
+@@ -116,6 +117,7 @@ ExecutionState::ExecutionState(const ExecutionState& state):
+                              : nullptr),
+     coveredNew(state.coveredNew),
+     forkDisabled(state.forkDisabled),
++    odaCheckpointOrigin(state.odaCheckpointOrigin),
+     base_addrs(state.base_addrs),
+     base_mos(state.base_mos) {
+   for (const auto &cur_mergehandler: openMergeStack)
+@@ -133,6 +135,12 @@ ExecutionState *ExecutionState::branch() {
+   return falseState;
+ }
+ 
++ExecutionState *ExecutionState::cloneForCheckpoint() const {
++  auto *copy = new ExecutionState(*this);
++  copy->setID();
++  return copy;
++}
++
+ void ExecutionState::pushFrame(KInstIterator caller, KFunction *kf) {
+   stack.emplace_back(StackFrame(caller, kf));
+ }
+diff --git a/lib/Core/ExecutionState.h b/lib/Core/ExecutionState.h
+index 0e28e04..19936cf 100644
+--- a/lib/Core/ExecutionState.h
++++ b/lib/Core/ExecutionState.h
+@@ -248,6 +248,9 @@ public:
+   /// @brief Disables forking for this state. Set by user code
+   bool forkDisabled = false;
+ 
++  /// Zero until this path enters an ODA checkpointed dependency.
++  std::uint64_t odaCheckpointOrigin = 0;
++
+   /// @brief Mapping symbolic address expressions to concrete base addresses
+   using base_addrs_t = std::map<ref<Expr>, ref<ConstantExpr>>;
+   base_addrs_t base_addrs;
+@@ -272,6 +275,7 @@ public:
+   ~ExecutionState();
+ 
+   ExecutionState *branch();
++  ExecutionState *cloneForCheckpoint() const;
+ 
+   void pushFrame(KInstIterator caller, KFunction *kf);
+   void popFrame();
+diff --git a/lib/Core/Executor.cpp b/lib/Core/Executor.cpp
+index c3fa66a..356cf87 100644
+--- a/lib/Core/Executor.cpp
++++ b/lib/Core/Executor.cpp
+@@ -86,9 +86,11 @@
+ #include "llvm/Support/raw_ostream.h"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cassert>
+ #include <cerrno>
+ #include <cinttypes>
++#include <cstdio>
+ #include <cstdint>
+ #include <cstring>
+ #include <cxxabi.h>
+@@ -102,6 +104,7 @@
+ #include <sys/resource.h>
+ #include <vector>
+ #include <functional>
++#include <thread>
+ 
+ using namespace llvm;
+ using namespace klee;
+@@ -1717,6 +1720,16 @@ static llvm::cl::opt<bool> OnlineGenericABI(
+     llvm::cl::desc("Enable ODA signature-driven online ABI version 1"),
+     llvm::cl::cat(ExtCallsCat));
+ 
++static llvm::cl::opt<std::string> OdaCheckpointFunction(
++    "oda-checkpoint-function", llvm::cl::init(""),
++    llvm::cl::desc("Repository function to checkpoint before each call"));
++static llvm::cl::opt<std::string> OdaCheckpointDirectory(
++    "oda-checkpoint-dir", llvm::cl::init(""),
++    llvm::cl::desc("Directory for offline checkpoint round handshakes"));
++static llvm::cl::opt<unsigned> OdaCheckpointRoundSeconds(
++    "oda-checkpoint-round-seconds", llvm::cl::init(0),
++    llvm::cl::desc("Wall seconds per checkpointed KLEE round"));
++
+ static bool sameOnlineAggregateLayout(Type *actual, Type *expected,
+                                       const DataLayout &layout) {
+   if (actual == expected)
+@@ -1891,11 +1904,192 @@ llvm::Function *Executor::loadOnlineStub(const std::string &path,
+   return function;
+ }
+ 
++llvm::Function *Executor::loadCheckpointFunction(const std::string &path,
++                                                  Function *original,
++                                                  unsigned round,
++                                                  ExecutionState &state) {
++  if (odaCheckpointLoadFailures.count(round))
++    return nullptr;
++  auto bindNewGlobals = [&]() {
++    for (auto *global : odaCheckpointGlobals) {
++      MemoryObject *mo = globalObjects.at(global);
++      if (state.addressSpace.findObject(mo))
++        continue;
++      ObjectState *object = bindObjectInState(state, mo, false);
++      initializeGlobalObject(state, object, global->getInitializer(), 0);
++      object->setReadOnly(true);
++      state.addressSpace.copyOutConcrete(mo, object);
++    }
++  };
++  const std::string name = "oda_checkpoint_" + original->getName().str() +
++                           "_round_" + std::to_string(round);
++  if (Function *loaded = kmodule->module->getFunction(name)) {
++    bindNewGlobals();
++    return loaded;
++  }
++  auto file = MemoryBuffer::getFile(path);
++  if (!file) {
++    odaCheckpointLoadFailures.insert(round);
++    return nullptr;
++  }
++  auto parsed = parseBitcodeFile((*file)->getMemBufferRef(),
++                                 kmodule->module->getContext());
++  if (!parsed) {
++    consumeError(parsed.takeError());
++    odaCheckpointLoadFailures.insert(round);
++    return nullptr;
++  }
++  std::unique_ptr<Module> candidate = std::move(*parsed);
++  IntrinsicCleanerPass cleaner(candidate->getDataLayout());
++  cleaner.runOnModule(*candidate);
++  Function *source = candidate->getFunction(original->getName());
++  if (!source || source->isDeclaration() || source->isVarArg() ||
++      source->getFunctionType() != original->getFunctionType() ||
++      source->getCallingConv() != original->getCallingConv() ||
++      candidate->getDataLayoutStr() != kmodule->module->getDataLayoutStr() ||
++      !candidate->alias_empty()) {
++    odaCheckpointLoadFailures.insert(round);
++    return nullptr;
++  }
++
++  ValueToValueMapTy values;
++  Function *loaded = Function::Create(original->getFunctionType(),
++                                     GlobalValue::ExternalLinkage, name,
++                                     kmodule->module.get());
++  loaded->setCallingConv(source->getCallingConv());
++  loaded->setAttributes(source->getAttributes());
++  values[source] = loaded;
++  auto reject = [&]() -> Function * {
++    odaCheckpointLoadFailures.insert(round);
++    loaded->eraseFromParent();
++    return nullptr;
++  };
++  SmallPtrSet<const GlobalValue *, 32> needed;
++  std::function<void(const Value *)> collect = [&](const Value *value) {
++    if (const auto *global = dyn_cast<GlobalValue>(value)) {
++      needed.insert(global);
++    } else if (const auto *constant = dyn_cast<Constant>(value)) {
++      for (const auto &operand : constant->operands())
++        collect(operand.get());
++    }
++  };
++  for (const auto &block : *source)
++    for (const auto &instruction : block)
++      for (const auto &operand : instruction.operands())
++        collect(operand.get());
++  for (Function &other : *candidate) {
++    if (&other == source || !needed.count(&other))
++      continue;
++    Function *mapped = kmodule->module->getFunction(other.getName());
++    if (!mapped || mapped->getFunctionType() != other.getFunctionType()) {
++      klee_warning("ODA checkpoint missing or mismatched callee %s",
++                   other.getName().str().c_str());
++      return reject();
++    }
++    values[&other] = mapped;
++  }
++  for (GlobalVariable &global : candidate->globals()) {
++    if (!needed.count(&global))
++      continue;
++    GlobalVariable *mapped = kmodule->module->getGlobalVariable(global.getName(), true);
++    if (mapped && mapped->getValueType() == global.getValueType() &&
++        mapped->hasInitializer() == global.hasInitializer() &&
++        (!global.hasInitializer() ||
++         mapped->getInitializer() == global.getInitializer())) {
++      values[&global] = mapped;
++      continue;
++    }
++    if (global.isConstant() && global.hasInitializer()) {
++      for (GlobalVariable &existing : kmodule->module->globals())
++        if (existing.isConstant() && existing.hasInitializer() &&
++            existing.getValueType() == global.getValueType() &&
++            existing.getInitializer() == global.getInitializer()) {
++          mapped = &existing;
++          break;
++        }
++    }
++    if (mapped && mapped->getValueType() == global.getValueType() &&
++        mapped->hasInitializer() && global.hasInitializer() &&
++        mapped->getInitializer() == global.getInitializer()) {
++      values[&global] = mapped;
++      continue;
++    }
++    if (!global.isConstant() || !global.hasInitializer() ||
++        !isa<ConstantDataSequential>(global.getInitializer())) {
++      klee_warning("ODA checkpoint cannot map global %s",
++                   global.getName().str().c_str());
++      return reject();
++    }
++    auto *added = new GlobalVariable(
++        *kmodule->module, global.getValueType(), true,
++        GlobalValue::PrivateLinkage, global.getInitializer(),
++        "oda_checkpoint_global_" + std::to_string(odaCheckpointGlobals.size()));
++    added->setAlignment(global.getAlign());
++    auto size = kmodule->targetData->getTypeStoreSize(added->getValueType());
++    MemoryObject *mo = memory->allocate(size, false, true, nullptr, added,
++                                        getAllocationAlignment(added));
++    if (!mo)
++      klee_error("out of memory allocating checkpoint global");
++    globalObjects.emplace(added, mo);
++    globalAddresses.emplace(added, mo->getBaseExpr());
++    odaCheckpointGlobals.push_back(added);
++    values[&global] = added;
++  }
++  auto destination = loaded->arg_begin();
++  for (auto &formal : source->args())
++    values[&formal] = &*destination++;
++  SmallVector<ReturnInst *, 8> returns;
++  CloneFunctionInto(loaded, source, values,
++                    CloneFunctionChangeType::DifferentModule, returns);
++  if (verifyFunction(*loaded, &errs()))
++    return reject();
++  unsigned previousConstants = kmodule->constants.size();
++  KFunction *shadow = kmodule->addOnlineFunction(loaded);
++  if (StatsTracker::useStatistics() || userSearcherRequiresMD2U())
++    theStatisticManager->useIndexedStats(kmodule->infos->getMaxID());
++  for (unsigned index = 0; index < shadow->numInstructions; ++index)
++    bindInstructionConstants(shadow->instructions[index]);
++  auto table = std::unique_ptr<Cell[]>(new Cell[kmodule->constants.size()]);
++  for (unsigned index = 0; index < previousConstants; ++index)
++    table[index] = kmodule->constantTable[index];
++  for (unsigned index = previousConstants; index < kmodule->constants.size(); ++index)
++    table[index].value = evalConstant(kmodule->constants[index]);
++  kmodule->constantTable = std::move(table);
++  bindNewGlobals();
++  klee_message("ODA checkpoint loaded %s from %s", name.c_str(), path.c_str());
++  return loaded;
++}
++
+ void Executor::executeCall(ExecutionState &state, KInstruction *ki, Function *f,
+                            std::vector<ref<Expr>> &arguments) {
+   Instruction *i = ki->inst;
+   if (isa_and_nonnull<DbgInfoIntrinsic>(i))
+     return;
++  if (!OdaCheckpointFunction.empty() && f &&
++      f->getName() == OdaCheckpointFunction &&
++      !OdaCheckpointDirectory.empty()) {
++    if (!state.odaCheckpointOrigin) {
++      auto *snapshot = state.cloneForCheckpoint();
++      snapshot->pc = state.prevPC;
++      snapshot->prevPC = state.prevPC;
++      snapshot->odaCheckpointOrigin = snapshot->getID();
++      state.odaCheckpointOrigin = snapshot->getID();
++      executionTree->attach(state.executionTreeNode, snapshot, &state,
++                            BranchType::Call);
++      odaCheckpoints.push_back(snapshot);
++      klee_message("ODA checkpoint saved state=%u function=%s",
++                   snapshot->getID(), OdaCheckpointFunction.c_str());
++    }
++    if (odaCheckpointRound) {
++      Function *replacement = loadCheckpointFunction(
++          odaReplacementBitcode, f, odaCheckpointRound, state);
++      if (!replacement) {
++        terminateStateOnUserError(state, "ODA checkpoint replacement could not be loaded");
++        return;
++      }
++      f = replacement;
++    }
++  }
+   if (f && f->isDeclaration()) {
+     switch (f->getIntrinsicID()) {
+     case Intrinsic::not_intrinsic: {
+@@ -3862,30 +4056,105 @@ void Executor::run(ExecutionState &initialState) {
+   std::vector<ExecutionState *> newStates(states.begin(), states.end());
+   searcher->update(0, newStates, std::vector<ExecutionState *>());
+ 
+-  // main interpreter loop
+-  while (!states.empty() && !haltExecution) {
+-    ExecutionState &state = searcher->selectState();
+-    KInstruction *ki = state.pc;
+-    stepInstruction(state);
++  // Keep KLEE alive between offline rounds: snapshots are real ExecutionState
++  // copies, retained before the replaceable function executes.
++  auto roundStart = std::chrono::steady_clock::now();
++  unsigned roundBudgetSeconds = OdaCheckpointRoundSeconds;
++  while (!haltExecution) {
++    bool roundTimedOut = false;
++    while (!states.empty() && !haltExecution) {
++      ExecutionState &state = searcher->selectState();
++      KInstruction *ki = state.pc;
++      stepInstruction(state);
++
++      executeInstruction(state, ki);
++      timers.invoke();
++      if (::dumpStates) dumpStates();
++      if (::dumpExecutionTree)
++        dumpExecutionTree();
+ 
+-    executeInstruction(state, ki);
+-    timers.invoke();
+-    if (::dumpStates) dumpStates();
+-    if (::dumpExecutionTree)
+-      dumpExecutionTree();
++      updateStates(&state);
+ 
+-    updateStates(&state);
++      if (!checkMemoryUsage()) {
++        // update searchers when states were terminated early due to memory pressure
++        updateStates(nullptr);
++      }
++      if (!OdaCheckpointDirectory.empty() && roundBudgetSeconds &&
++          std::chrono::steady_clock::now() - roundStart >=
++              std::chrono::seconds(roundBudgetSeconds)) {
++        roundTimedOut = true;
++        break;
++      }
++    }
++    if (haltExecution || OdaCheckpointDirectory.empty())
++      break;
+ 
+-    if (!checkMemoryUsage()) {
+-      // update searchers when states were terminated early due to memory pressure
+-      updateStates(nullptr);
++    // A state that has run the old body must restart at its pre-call snapshot.
++    // States still before their first candidate call retain their exact prefix.
++    std::vector<ExecutionState *> stale;
++    for (auto *state : states)
++      if (state->odaCheckpointOrigin)
++        stale.push_back(state);
++    for (auto *state : stale)
++      terminateStateEarly(*state, "ODA checkpoint round boundary.",
++                          StateTerminationType::Interrupted);
++    updateStates(nullptr);
++
++    const unsigned completedRound = odaCheckpointRound + 1;
++    const std::string ready = OdaCheckpointDirectory + "/ready-" +
++                              std::to_string(completedRound) + ".txt";
++    {
++      std::ofstream status(ready + ".tmp", std::ios::trunc);
++      status << "checkpoints=" << odaCheckpoints.size() << "\n"
++             << "prefix_states=" << states.size() << "\n"
++             << "budget_exhausted=" << (roundTimedOut ? 1 : 0) << "\n";
++    }
++    if (std::rename((ready + ".tmp").c_str(), ready.c_str()))
++      klee_error("cannot publish ODA checkpoint status");
++    klee_message("ODA checkpoint round %u ready: %zu entry states, %zu prefix states",
++                 completedRound, odaCheckpoints.size(), states.size());
++    const std::string resume = OdaCheckpointDirectory + "/resume-" +
++                               std::to_string(completedRound + 1) + ".txt";
++    std::string nextBitcode;
++    while (!haltExecution) {
++      std::ifstream command(resume);
++      if (command && std::getline(command, nextBitcode)) {
++        unsigned requestedSeconds = roundBudgetSeconds;
++        command >> requestedSeconds;
++        if (requestedSeconds)
++          roundBudgetSeconds = requestedSeconds;
++        break;
++      }
++      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+     }
++    if (haltExecution || nextBitcode == "STOP" || nextBitcode.empty())
++      break;
++    odaReplacementBitcode = nextBitcode;
++    ++odaCheckpointRound;
++    for (auto *snapshot : odaCheckpoints) {
++      auto *replay = snapshot->cloneForCheckpoint();
++      replay->pc = snapshot->pc;
++      replay->prevPC = snapshot->prevPC;
++      replay->odaCheckpointOrigin = snapshot->odaCheckpointOrigin;
++      executionTree->attach(snapshot->executionTreeNode, replay, snapshot,
++                            BranchType::Call);
++      addedStates.push_back(replay);
++    }
++    updateStates(nullptr);
++    roundStart = std::chrono::steady_clock::now();
++    klee_message("ODA checkpoint resumed round %u from %zu entry states",
++                 completedRound + 1, odaCheckpoints.size());
+   }
+ 
+   delete searcher;
+   searcher = nullptr;
+ 
+   doDumpStates();
++  for (auto *snapshot : odaCheckpoints) {
++    executionTree->remove(snapshot->executionTreeNode);
++    delete snapshot;
++  }
++  odaCheckpoints.clear();
+ }
+ 
+ std::string Executor::getAddressInfo(ExecutionState &state, 
+diff --git a/lib/Core/Executor.h b/lib/Core/Executor.h
+index 67c73e7..1a24078 100644
+--- a/lib/Core/Executor.h
++++ b/lib/Core/Executor.h
+@@ -50,6 +50,7 @@ namespace llvm {
+   class ConstantExpr;
+   class Function;
+   class GlobalValue;
++  class GlobalVariable;
+   class Instruction;
+   class LLVMContext;
+   class DataLayout;
+@@ -129,6 +130,13 @@ private:
+   /// \invariant \ref addedStates and \ref removedStates are disjoint.
+   std::vector<ExecutionState *> removedStates;
+ 
++  /// In-memory states captured immediately before a replaceable dependency call.
++  std::vector<ExecutionState *> odaCheckpoints;
++  unsigned odaCheckpointRound = 0;
++  std::string odaReplacementBitcode;
++  std::vector<llvm::GlobalVariable *> odaCheckpointGlobals;
++  std::set<unsigned> odaCheckpointLoadFailures;
++
+   /// When non-empty the Executor is running in "seed" mode. The
+   /// states in this map will be executed in an arbitrary order
+   /// (outside the normal search interface) until they terminate. When
+@@ -315,6 +323,11 @@ private:
+                                  const std::string &name,
+                                  KInstruction *target,
+                                  const std::vector<ref<Expr>> &arguments);
++
++  llvm::Function *loadCheckpointFunction(const std::string &path,
++                                         llvm::Function *original,
++                                         unsigned round,
++                                         ExecutionState &state);
+                    
+   // do address resolution / object binding / out of bounds checking
+   // and perform the operation

@@ -264,6 +264,17 @@ int main(void) {
                 root, ['src/libgit2/commit_graph.c'], [], 2),
                 ['tests/libgit2/graph/commitgraph.c'])
 
+    def test_related_tests_find_static_parser_by_source_component_and_changed_name(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / 'tests/libgit2/config'
+            directory.mkdir(parents=True)
+            (directory / 'read.c').write_text('void test_config_read__multiline_quotes(void) { cl_fixture("config/config22"); }')
+            (directory / 'other.c').write_text('void test_config_other(void) {}')
+            selected = related_test_files(root, ['src/libgit2/config_parse.c'], [], 1,
+                                          ['parse_multiline_variable'])
+            self.assertEqual(selected, ['tests/libgit2/config/read.c'])
+
     def test_paired_fixture_precedes_unpaired_file(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

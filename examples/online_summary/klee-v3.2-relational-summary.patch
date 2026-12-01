@@ -1,0 +1,134 @@
+--- a/lib/Core/Executor.cpp
++++ b/lib/Core/Executor.cpp
+@@ -1907,6 +1907,73 @@
+   return function;
+ }
+ 
++
++namespace {
++// LLVM gives identified structs fresh identities when another module is read.
++// Match the complete recursive type graph; equal byte size alone is insufficient.
++class CheckpointTypeMap : public ValueMapTypeRemapper {
++  std::map<Type *, Type *> types;
++public:
++  bool bind(Type *from, Type *to) {
++    if (from == to) return true;
++    auto found = types.find(from);
++    if (found != types.end()) return found->second == to;
++    if (from->getTypeID() != to->getTypeID()) return false;
++    types[from] = to; // Break cycles through recursive struct pointers.
++    if (auto *a = dyn_cast<PointerType>(from)) {
++      auto *b = cast<PointerType>(to);
++      return a->getAddressSpace() == b->getAddressSpace() &&
++             bind(a->getElementType(), b->getElementType());
++    }
++    if (auto *a = dyn_cast<StructType>(from)) {
++      auto *b = cast<StructType>(to);
++      if (a->isOpaque() || b->isOpaque()) return false;
++      if (a->isPacked() != b->isPacked() ||
++          a->getNumElements() != b->getNumElements()) return false;
++      for (unsigned i = 0; i < a->getNumElements(); ++i)
++        if (!bind(a->getElementType(i), b->getElementType(i))) return false;
++      return true;
++    }
++    if (auto *a = dyn_cast<FunctionType>(from)) {
++      auto *b = cast<FunctionType>(to);
++      if (a->isVarArg() != b->isVarArg() ||
++          a->getNumParams() != b->getNumParams() ||
++          !bind(a->getReturnType(), b->getReturnType())) return false;
++      for (unsigned i = 0; i < a->getNumParams(); ++i)
++        if (!bind(a->getParamType(i), b->getParamType(i))) return false;
++      return true;
++    }
++    if (auto *a = dyn_cast<ArrayType>(from)) {
++      auto *b = cast<ArrayType>(to);
++      return a->getNumElements() == b->getNumElements() &&
++             bind(a->getElementType(), b->getElementType());
++    }
++    if (auto *a = dyn_cast<VectorType>(from)) {
++      auto *b = cast<VectorType>(to);
++      return a->getElementCount() == b->getElementCount() &&
++             bind(a->getElementType(), b->getElementType());
++    }
++    return false; // Primitive types would already be identical in this context.
++  }
++  Type *remapType(Type *type) override {
++    auto found = types.find(type);
++    if (found != types.end()) return found->second;
++    if (auto *p = dyn_cast<PointerType>(type))
++      return PointerType::get(remapType(p->getElementType()), p->getAddressSpace());
++    if (auto *a = dyn_cast<ArrayType>(type))
++      return ArrayType::get(remapType(a->getElementType()), a->getNumElements());
++    if (auto *v = dyn_cast<VectorType>(type))
++      return VectorType::get(remapType(v->getElementType()), v->getElementCount());
++    if (auto *f = dyn_cast<FunctionType>(type)) {
++      SmallVector<Type *, 8> args;
++      for (Type *arg : f->params()) args.push_back(remapType(arg));
++      return FunctionType::get(remapType(f->getReturnType()), args, f->isVarArg());
++    }
++    return type;
++  }
++};
++} // namespace
++
+ llvm::Function *Executor::loadCheckpointFunction(const std::string &path,
+                                                   Function *original,
+                                                   unsigned round,
+@@ -1945,9 +2012,10 @@
+   std::unique_ptr<Module> candidate = std::move(*parsed);
+   IntrinsicCleanerPass cleaner(candidate->getDataLayout());
+   cleaner.runOnModule(*candidate);
++  CheckpointTypeMap typeMap;
+   Function *source = candidate->getFunction(original->getName());
+   if (!source || source->isDeclaration() || source->isVarArg() ||
+-      source->getFunctionType() != original->getFunctionType() ||
++      !typeMap.bind(source->getFunctionType(), original->getFunctionType()) ||
+       source->getCallingConv() != original->getCallingConv() ||
+       candidate->getDataLayoutStr() != kmodule->module->getDataLayoutStr() ||
+       !candidate->alias_empty()) {
+@@ -1984,7 +2052,20 @@
+     if (&other == source || !needed.count(&other))
+       continue;
+     Function *mapped = kmodule->module->getFunction(other.getName());
+-    if (!mapped || mapped->getFunctionType() != other.getFunctionType()) {
++    if (!mapped && other.isDeclaration() &&
++        (other.getName() == "klee_assume" || other.getName() == "klee_make_symbolic" ||
++         other.getName() == "klee_get_obj_size")) {
++      mapped = Function::Create(cast<FunctionType>(typeMap.remapType(other.getFunctionType())),
++                                GlobalValue::ExternalLinkage, other.getName(),
++                                kmodule->module.get());
++      auto *mo = memory->allocate(8, false, true, &state, mapped, 8);
++      if (!mo) klee_error("out of memory allocating checkpoint intrinsic");
++      globalAddresses.emplace(mapped, Expr::createPointer(mo->address));
++      legalFunctions.emplace(mo->address, mapped);
++      kmodule->addOnlineFunction(mapped);
++      specialFunctionHandler->bind();
++    }
++    if (!mapped || !typeMap.bind(other.getFunctionType(), mapped->getFunctionType())) {
+       klee_warning("ODA checkpoint missing or mismatched callee %s",
+                    other.getName().str().c_str());
+       return reject();
+@@ -2043,7 +2124,7 @@
+     values[&formal] = &*destination++;
+   SmallVector<ReturnInst *, 8> returns;
+   CloneFunctionInto(loaded, source, values,
+-                    CloneFunctionChangeType::DifferentModule, returns);
++                    CloneFunctionChangeType::DifferentModule, returns, "", nullptr, &typeMap);
+   if (verifyFunction(*loaded, &errs()))
+     return reject();
+   unsigned previousConstants = kmodule->constants.size();
+@@ -2087,10 +2168,10 @@
+       Function *replacement = loadCheckpointFunction(
+           odaReplacementBitcode, f, odaCheckpointRound, state);
+       if (!replacement) {
+-        terminateStateOnUserError(state, "ODA checkpoint replacement could not be loaded");
+-        return;
+-      }
+-      f = replacement;
++        klee_warning_once(f, "ODA checkpoint replacement could not be loaded; executing original");
++      } else {
++        f = replacement;
++      }
+     }
+   }
+   if (f && f->isDeclaration()) {

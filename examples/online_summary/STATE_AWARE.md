@@ -1,12 +1,12 @@
 # KLEE 运行时状态上下文实验
 
-现有 `run_dynamic.py` 的默认模式仍使用原生 KLEE：AST 自动发现依赖，运行到候选点后按到达次数触发 LLM，但回调无法读到 `ExecutionState`。本文件的可选模式使用 `klee-v3.2-state-context.patch` 为 KLEE 3.2 添加一个受 `ODA_ONLINE_CONTEXT` 控制的状态导出点。补丁在 `oda_online_mask_state(site, input)`、`oda_online_program_state(site, input)` 或 `oda_online_stub_state(site, input)` 调用前记录当前状态的 KQuery 约束、调用位置和符号实参；传给宿主回调的第二个参数是占位常量，bitcode 中的原符号输入没有被约束或替换。新 stub 模式见 `STUB_MODE.md`。
+这是保留的在线状态导出实验；当前主流程见 [离线与检查点指南](../../docs/offline-workflow.md)。旧的独立 state-context 补丁已被完整补丁取代并移除，安装使用 `klee-v3.2-online-c-complete.patch`。状态导出在 `oda_online_mask_state`、`oda_online_program_state` 或 `oda_online_stub_state` 调用前记录 KQuery 约束、调用位置和符号实参；导出记录本身不能恢复完整 KLEE 状态。
 
 在 Ubuntu 22.04 / WSL 中构建独立 KLEE（不覆盖 Snap 安装）：
 
 ```bash
 git clone --depth 1 --branch v3.2 https://github.com/klee/klee.git /tmp/oda-klee-src
-git -C /tmp/oda-klee-src apply "$(pwd)/examples/online_summary/klee-v3.2-state-context.patch"
+git -C /tmp/oda-klee-src apply "$(pwd)/examples/online_summary/klee-v3.2-online-c-complete.patch"
 cmake -S /tmp/oda-klee-src -B /tmp/oda-klee-build \
   -DCMAKE_BUILD_TYPE=Release -DLLVM_CONFIG_BINARY=/usr/bin/llvm-config-13 \
   -DENABLE_SOLVER_STP=OFF -DENABLE_SOLVER_Z3=ON \

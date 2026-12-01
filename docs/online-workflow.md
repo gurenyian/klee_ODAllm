@@ -1,6 +1,6 @@
-# 当前在线自动化流程
+# 兼容入口：在线自动化流程
 
-这是当前推荐入口。离线复现与历史查表实验仍保留，分别见 [通用离线指南](generic-runner.md) 和 [早期在线实验](../examples/online_summary/README.md)。
+当前入口已固定为 [离线链接与新进程重启](offline-workflow.md)。本文仅保留历史在线 ABI 说明，旧在线 CLI 已禁用；新实验使用仓库根目录的 `run_offline.py`，且须事先确认模式和版本。以下旧命令不属于当前获准的实验流程。历史初版见 [通用离线指南](generic-runner.md)。
 
 ## 运行前准备
 

@@ -585,8 +585,13 @@ int complex_update(unsigned int input, unsigned int *output)
             self.assertIn('"value": "0"', prompt)
             self.assertIn('intermediate_sources', prompt)
             self.assertIn('not automatically the candidate return', prompt)
+            self.assertIn('Predicate-to-input backward context', prompt)
+            self.assertIn('reason backward from the required target output predicate', prompt)
+            self.assertIn('Never set a return or output merely to satisfy a coverage goal', prompt)
             self.assertIn('OUTPUT CONTRACT: Define exactly parse_amount', prompt)
             self.assertEqual(event['caller_context'], candidate['caller_context'])
+            self.assertEqual(event['backward_predicate_context']['goals'][0]['target_condition'],
+                             'status == 0')
             with (patch.dict(os.environ, dict(environment, ODA_ONLINE_VARIANT='2')),
                   patch('examples.online_summary.typed_request.load_llm_config_from_env',
                         return_value=LLMConfig(api_key='unused', model='mock')),
